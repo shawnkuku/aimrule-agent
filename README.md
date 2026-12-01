@@ -16,7 +16,7 @@ AimRule 是 **DeepSeek Harness** 的插件：把政策条文、对话记录和�
 ![AimRule in the Harness chat composer](aimrule/docs/ui-launcher.png)
 
 [Full bilingual manual / 完整中英说明](aimrule/README.md) ·
-[Release / 版本](https://github.com/shawnkuku/aimrule-agent/releases/tag/v1.1.4) ·
+[Release / 版本](https://github.com/shawnkuku/aimrule-agent/releases/latest) ·
 [License / 许可](LICENSE) ·
 [Trademark / 商标](aimrule/TRADEMARK.md)
 
