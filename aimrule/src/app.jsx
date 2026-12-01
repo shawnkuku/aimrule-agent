@@ -501,6 +501,16 @@ export default function AimRulePage(props) {
     const stage = stageRef.current
     if (!stage) return undefined
     const onWheel = (event) => {
+      const target = event.target
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest(
+          '.aimrule-composer, .aimrule-composer-mask, .aimrule-composer-menu, .aimrule-composer-picker, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast',
+        )
+      ) {
+        return
+      }
       event.preventDefault()
       const current = viewRef.current
       if (event.ctrlKey || event.metaKey) {

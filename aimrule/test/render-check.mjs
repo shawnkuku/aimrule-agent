@@ -339,6 +339,24 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
 const workspaceRows = container.querySelectorAll('.aimrule-tree-row').length
+let fileTreeWheelOk = false
+let canvasWheelOk = false
+await React.act(async () => {
+  const tree = container.querySelector('.aimrule-file-tree')
+  if (tree) {
+    const event = new window.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 })
+    tree.dispatchEvent(event)
+    fileTreeWheelOk = !event.defaultPrevented
+  }
+  const stage = container.querySelector('.aimrule-stage')
+  if (stage) {
+    const event = new window.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 })
+    stage.dispatchEvent(event)
+    canvasWheelOk = event.defaultPrevented
+  }
+})
+console.log(`${fileTreeWheelOk && canvasWheelOk ? 'PASS' : 'FAIL'} file tree wheel scrolls without canvas hijack`)
+if (!(fileTreeWheelOk && canvasWheelOk)) failed += 1
 await React.act(async () => {
   const inputs = [...container.querySelectorAll('.aimrule-tree-row input')]
   if (inputs[1]) inputs[1].click()
