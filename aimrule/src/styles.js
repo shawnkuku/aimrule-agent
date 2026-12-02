@@ -205,6 +205,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-stage[data-marquee=true]{cursor:crosshair}
 .aimrule-canvas-bar .aimrule-btn[data-active=true]{background:var(--aim-accent-soft);color:var(--aim-accent)}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-select{width:auto;padding:0 9px;font-size:11px;gap:4px}
+.aimrule-hscroll{position:absolute;left:12px;right:12px;bottom:4px;height:10px;z-index:9;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 9%, transparent);cursor:pointer;touch-action:none}
+.aimrule-hscroll:hover{background:color-mix(in srgb, var(--aim-text) 14%, transparent)}
+.aimrule-hscroll-thumb{position:absolute;top:2px;left:0;height:6px;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 34%, transparent);pointer-events:none}
+.aimrule-hscroll:hover .aimrule-hscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}

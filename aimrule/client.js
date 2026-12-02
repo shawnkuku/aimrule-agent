@@ -503,6 +503,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-stage[data-marquee=true]{cursor:crosshair}
 .aimrule-canvas-bar .aimrule-btn[data-active=true]{background:var(--aim-accent-soft);color:var(--aim-accent)}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-select{width:auto;padding:0 9px;font-size:11px;gap:4px}
+.aimrule-hscroll{position:absolute;left:12px;right:12px;bottom:4px;height:10px;z-index:9;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 9%, transparent);cursor:pointer;touch-action:none}
+.aimrule-hscroll:hover{background:color-mix(in srgb, var(--aim-text) 14%, transparent)}
+.aimrule-hscroll-thumb{position:absolute;top:2px;left:0;height:6px;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 34%, transparent);pointer-events:none}
+.aimrule-hscroll:hover .aimrule-hscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
@@ -1884,6 +1888,15 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     }
     return data;
   }
+  function requestFrame(callback) {
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") return window.requestAnimationFrame(callback);
+    return setTimeout(callback, 16);
+  }
+  function cancelFrame(id) {
+    if (!id) return;
+    if (typeof window !== "undefined" && typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(id);
+    else clearTimeout(id);
+  }
   var contextFlowLine = (doc, flowId, project) => {
     const name = doc && doc.project && doc.project.name || "\u672A\u547D\u540D\u6D41\u7A0B\u56FE";
     const binding = [];
@@ -2093,6 +2106,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [selection, setSelection] = useState([]);
     const [selectedEdge, setSelectedEdge] = useState(null);
     const [view, setView] = useState({ x: 60, y: 60, k: 1 });
+    const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
     const [modal, setModal] = useState(null);
     const [busy, setBusy] = useState("");
     const [error, setError] = useState("");
@@ -2127,6 +2141,12 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const spaceRef = useRef(false);
     const selectionRef = useRef(selection);
     const focusRef = useRef(focusId);
+    const edgePointerRef = useRef(null);
+    const edgeRafRef = useRef(0);
+    const interactionRef = useRef(null);
+    const contentBoundsRef = useRef(null);
+    const hscrollDragRef = useRef(false);
+    const canvasScrollRef = useRef(null);
     const saveTimerRef = useRef(null);
     const savedDocRef = useRef(null);
     const loadedForRef = useRef(null);
@@ -2139,6 +2159,23 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     useEffect(() => {
       docRef.current = doc;
     }, [doc]);
+    useEffect(() => {
+      if (!ready) return void 0;
+      const stage = stageRef.current;
+      if (!stage) return void 0;
+      const measure = () => {
+        const rect = stage.getBoundingClientRect();
+        setStageSize({ width: rect.width, height: rect.height });
+      };
+      measure();
+      const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+      if (observer) observer.observe(stage);
+      window.addEventListener("resize", measure);
+      return () => {
+        if (observer) observer.disconnect();
+        window.removeEventListener("resize", measure);
+      };
+    }, [ready]);
     useEffect(() => {
       viewRef.current = view;
     }, [view]);
@@ -2444,6 +2481,105 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       viewRef.current = next;
       setView(next);
     }, []);
+    const stopEdgeScroll = useCallback(() => {
+      edgePointerRef.current = null;
+      if (edgeRafRef.current) {
+        cancelFrame(edgeRafRef.current);
+        edgeRafRef.current = 0;
+      }
+    }, []);
+    const applyHorizontalScroll = useCallback((scroll) => {
+      const info = canvasScrollRef.current;
+      if (!info) return;
+      const k = viewRef.current.k;
+      const clamped = Math.max(0, Math.min(scroll, info.maxScroll));
+      const next = { ...viewRef.current, x: -(info.minX + clamped) * k };
+      viewRef.current = next;
+      setView(next);
+    }, []);
+    const edgeScrollTick = useCallback(() => {
+      edgeRafRef.current = 0;
+      const pointer = edgePointerRef.current;
+      const stage = stageRef.current;
+      const info = canvasScrollRef.current;
+      if (!pointer || !stage || !info || info.maxScroll <= 0) return;
+      const rect = stage.getBoundingClientRect();
+      if (!rect.width) return;
+      const x = pointer.clientX - rect.left;
+      if (x < 0 || x > rect.width) {
+        stopEdgeScroll();
+        return;
+      }
+      const edge = Math.min(64, rect.width * 0.16);
+      let direction = 0;
+      let strength = 0;
+      if (x < edge) {
+        direction = -1;
+        strength = 1 - x / edge;
+      } else if (x > rect.width - edge) {
+        direction = 1;
+        strength = 1 - (rect.width - x) / edge;
+      }
+      if (direction === 0) return;
+      const k = viewRef.current.k;
+      const currentScroll = -viewRef.current.x / k - info.minX;
+      const step = (2 + strength * 9) / k;
+      const nextScroll = Math.max(0, Math.min(currentScroll + direction * step, info.maxScroll));
+      if (Math.abs(nextScroll - currentScroll) < 0.01) return;
+      const next = { ...viewRef.current, x: -(info.minX + nextScroll) * k };
+      viewRef.current = next;
+      setView(next);
+      if (interactionRef.current && typeof interactionRef.current.tick === "function") interactionRef.current.tick();
+      edgeRafRef.current = requestFrame(edgeScrollTick);
+    }, [stopEdgeScroll]);
+    const onStageMouseMove = useCallback(
+      (event) => {
+        if (panning || hscrollDragRef.current) return;
+        const interaction = interactionRef.current;
+        if (interaction && interaction.type !== "node") return;
+        if (event.target && event.target.closest && event.target.closest(".aimrule-hscroll")) return;
+        if (!canvasScrollRef.current) return;
+        edgePointerRef.current = { clientX: event.clientX, clientY: event.clientY };
+        if (!edgeRafRef.current) edgeRafRef.current = requestFrame(edgeScrollTick);
+      },
+      [edgeScrollTick, panning]
+    );
+    const onStageMouseLeave = useCallback(() => {
+      stopEdgeScroll();
+    }, [stopEdgeScroll]);
+    const onScrollbarDown = useCallback(
+      (event) => {
+        if (event.button !== 0) return;
+        const info = canvasScrollRef.current;
+        if (!info) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stopEdgeScroll();
+        const trackRect = event.currentTarget.getBoundingClientRect();
+        const clickX = event.clientX - trackRect.left;
+        let startScroll = info.scroll;
+        if (clickX < info.thumbX || clickX > info.thumbX + info.thumbW) {
+          const ratio = (clickX - info.thumbW / 2) / Math.max(1, info.trackW - info.thumbW);
+          startScroll = Math.max(0, Math.min(1, ratio)) * info.maxScroll;
+          applyHorizontalScroll(startScroll);
+        }
+        const startX = event.clientX;
+        hscrollDragRef.current = true;
+        const onMove = (moveEvent) => {
+          const ratio = info.maxScroll / Math.max(1, info.trackW - info.thumbW);
+          applyHorizontalScroll(startScroll + (moveEvent.clientX - startX) * ratio);
+        };
+        const onUp = () => {
+          hscrollDragRef.current = false;
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      },
+      [applyHorizontalScroll, stopEdgeScroll]
+    );
+    useEffect(() => () => stopEdgeScroll(), [stopEdgeScroll]);
     const zoomBy = useCallback((factor) => {
       const stage = stageRef.current;
       if (!stage) return;
@@ -2681,6 +2817,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         let moved = false;
         let pending = null;
         let frame = 0;
+        let last = { clientX: event.clientX, clientY: event.clientY };
         const raf = typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame.bind(window) : (callback) => setTimeout(callback, 16);
         const cancelRaf = typeof window.cancelAnimationFrame === "function" ? window.cancelAnimationFrame.bind(window) : clearTimeout;
         const flush = () => {
@@ -2689,9 +2826,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           pending = null;
           moveNodes(ids, next.dx, next.dy, origins);
         };
-        pushHistoryOnce();
-        const onMove = (moveEvent) => {
-          const point = toWorld(moveEvent.clientX, moveEvent.clientY);
+        const track = (clientX, clientY) => {
+          last = { clientX, clientY };
+          edgePointerRef.current = last;
+          const point = toWorld(clientX, clientY);
           const dx = point.x - start.x;
           const dy = point.y - start.y;
           if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
@@ -2704,7 +2842,12 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             });
           }
         };
+        pushHistoryOnce();
+        interactionRef.current = { type: "node", tick: () => track(last.clientX, last.clientY) };
+        const onMove = (moveEvent) => track(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
+          interactionRef.current = null;
+          stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
           if (frame) cancelRaf(frame);
@@ -2718,7 +2861,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       },
-      [moveNodes, pushHistoryOnce, toWorld]
+      [moveNodes, pushHistoryOnce, stopEdgeScroll, toWorld]
     );
     const beginConnect = useCallback(
       (event, node) => {
@@ -2728,6 +2871,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const start = { x: position.x + NODE_W, y: position.y + NODE_H / 2 };
         setPendingEdge({ from: node.id, start, cursor: start });
         setConnectTarget(null);
+        interactionRef.current = { type: "connect" };
         const onMove = (moveEvent) => {
           const point = toWorld(moveEvent.clientX, moveEvent.clientY);
           const element = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
@@ -2743,6 +2887,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             const target = host.getAttribute("data-node-id");
             if (target && target !== node.id) addEdge(node.id, target);
           }
+          interactionRef.current = null;
           setConnectTarget(null);
           setPendingEdge(null);
           window.removeEventListener("mousemove", onMove);
@@ -2799,6 +2944,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           const startY = event.clientY;
           const clearOnClick = event.button === 0 && !event.altKey && !spaceRef.current;
           let moved = false;
+          stopEdgeScroll();
+          interactionRef.current = { type: "pan" };
           setPanning(true);
           const onMove2 = (moveEvent) => {
             if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 2) moved = true;
@@ -2807,6 +2954,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             setView(next);
           };
           const onUp2 = () => {
+            interactionRef.current = null;
             setPanning(false);
             if (clearOnClick && !moved) {
               setSelection([]);
@@ -2832,6 +2980,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = [];
         }
         setSelectedEdge(null);
+        interactionRef.current = { type: "marquee" };
         const baseSelection = additive ? selectionRef.current : [];
         const onMove = (moveEvent) => {
           const currentX = moveEvent.clientX - rect.left;
@@ -2857,6 +3006,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           setSelection(merged);
         };
         const onUp = () => {
+          interactionRef.current = null;
           setMarquee(null);
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
@@ -2864,7 +3014,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       },
-      [canvasTool, toWorld]
+      [canvasTool, stopEdgeScroll, toWorld]
     );
     const onStageContextMenu = useCallback(
       (event) => {
@@ -3745,6 +3895,33 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       }
       return counts;
     }, [doc]);
+    const canvasBounds = useMemo(() => {
+      if (visible.length === 0) return null;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const node of visible) {
+        const position = posOf(node);
+        minX = Math.min(minX, position.x);
+        maxX = Math.max(maxX, position.x + NODE_W);
+      }
+      if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
+      const padding = 160;
+      return { minX: minX - padding, width: maxX - minX + padding * 2 };
+    }, [visible]);
+    contentBoundsRef.current = canvasBounds;
+    const canvasScroll = useMemo(() => {
+      if (!canvasBounds || stageSize.width <= 0) return null;
+      const visibleWidth = stageSize.width / view.k;
+      const maxScroll = canvasBounds.width - visibleWidth;
+      if (maxScroll <= 1) return null;
+      const trackW = Math.max(80, stageSize.width - 24);
+      const thumbW = Math.max(36, Math.min(trackW, trackW * (visibleWidth / canvasBounds.width)));
+      const worldLeft = -view.x / view.k;
+      const scroll = Math.max(0, Math.min(worldLeft - canvasBounds.minX, maxScroll));
+      const thumbX = scroll / maxScroll * Math.max(0, trackW - thumbW);
+      return { minX: canvasBounds.minX, maxScroll, scroll, trackW, thumbW, thumbX };
+    }, [canvasBounds, stageSize.width, view.k, view.x]);
+    canvasScrollRef.current = canvasScroll;
     if (!doc) {
       return h("div", { className: `aimrule-root${mode === "tab" ? " aimrule-root-tab" : ""}`, "data-mode": mode }, h("style", null, CSS), h("div", { className: "aimrule-loading" }, "\u6B63\u5728\u52A0\u8F7D AimRule \u753B\u5E03\u2026"));
     }
@@ -4388,6 +4565,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             "data-marquee": Boolean(marquee),
             "data-tool": canvasTool,
             onMouseDown: onStageMouseDown,
+            onMouseMove: onStageMouseMove,
+            onMouseLeave: onStageMouseLeave,
             onDoubleClick: onStageDoubleClick,
             onContextMenu: onStageContextMenu,
             onDragOver: onStageDragOver,
@@ -4505,6 +4684,18 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             )
           ) : null,
           marquee ? h("div", { className: "aimrule-marquee", style: { left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h } }) : null,
+          canvasScroll ? h(
+            "div",
+            {
+              className: "aimrule-hscroll",
+              title: "\u62D6\u52A8\u753B\u5E03\u6C34\u5E73\u4F4D\u7F6E",
+              onMouseDown: onScrollbarDown
+            },
+            h("div", {
+              className: "aimrule-hscroll-thumb",
+              style: { width: `${canvasScroll.thumbW}px`, transform: `translateX(${canvasScroll.thumbX}px)` }
+            })
+          ) : null,
           toast ? h("div", { className: "aimrule-toast", "data-tone": toast.tone }, toast.text) : null,
           canvasMenu || nodeMenu ? h("div", {
             className: "aimrule-flow-mask",

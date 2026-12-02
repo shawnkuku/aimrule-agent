@@ -252,6 +252,30 @@ if (!projectScopedCall) failed += 1
 
 const findButton = (label) => [...container.querySelectorAll('button')].find((button) => (button.textContent || '').includes(label))
 
+/* ------------------------------------------------ canvas edge scrolling */
+
+const stageEl = container.querySelector('.aimrule-stage')
+stageEl.getBoundingClientRect = () => ({ left: 0, top: 0, right: 600, bottom: 420, width: 600, height: 420, x: 0, y: 0 })
+await React.act(async () => {
+  window.dispatchEvent(new window.Event('resize'))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+const scrollbar = container.querySelector('.aimrule-hscroll')
+const thumb = container.querySelector('.aimrule-hscroll-thumb')
+const transformBefore = container.querySelector('.aimrule-world').style.transform
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
+  await new Promise((resolve) => setTimeout(resolve, 120))
+})
+const transformAfter = container.querySelector('.aimrule-world').style.transform
+const edgeScrolled = Boolean(scrollbar && thumb) && transformAfter !== transformBefore
+console.log(`${edgeScrolled ? 'PASS' : 'FAIL'} hovering the canvas edge scrolls horizontally and shows a scrollbar`)
+if (!edgeScrolled) failed += 1
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, relatedTarget: window.document.body }))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+
 /* ------------------------------------------------------- sidebar tab API */
 
 const definition = tabApi.aimruleTabDefinition()
