@@ -314,6 +314,30 @@ const horizontalLayout = Boolean(startBoxH && secondBoxH && startBoxH.top === se
 console.log(`${horizontalLayout ? 'PASS' : 'FAIL'} horizontal layout keeps the flow left-to-right`)
 if (!horizontalLayout) failed += 1
 
+await React.act(async () => {
+  layoutButton().click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+await React.act(async () => {
+  const vertical = [...container.querySelectorAll('.aimrule-layout-menu button')].find((button) => (button.textContent || '').includes('纵向布局'))
+  if (vertical) vertical.click()
+  await new Promise((resolve) => setTimeout(resolve, 80))
+})
+const verticalBar = container.querySelector('.aimrule-vscroll')
+const transformBeforeVertical = container.querySelector('.aimrule-world').style.transform
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 416 }))
+  await new Promise((resolve) => setTimeout(resolve, 120))
+})
+const transformAfterVertical = container.querySelector('.aimrule-world').style.transform
+const verticalScrolled = Boolean(verticalBar) && transformAfterVertical !== transformBeforeVertical
+console.log(`${verticalScrolled ? 'PASS' : 'FAIL'} top/bottom edges scroll vertically and show a vertical scrollbar`)
+if (!verticalScrolled) failed += 1
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, relatedTarget: window.document.body }))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+
 /* --------------------------------------------- drawer waits for release */
 
 await React.act(async () => {

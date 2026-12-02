@@ -211,6 +211,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-hscroll:hover{background:color-mix(in srgb, var(--aim-text) 14%, transparent)}
 .aimrule-hscroll-thumb{position:absolute;top:2px;left:0;height:6px;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 34%, transparent);pointer-events:none}
 .aimrule-hscroll:hover .aimrule-hscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
+.aimrule-vscroll{position:absolute;right:4px;top:12px;bottom:56px;width:10px;z-index:9;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 9%, transparent);cursor:pointer;touch-action:none}
+.aimrule-vscroll:hover{background:color-mix(in srgb, var(--aim-text) 14%, transparent)}
+.aimrule-vscroll-thumb{position:absolute;left:2px;top:0;width:6px;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 34%, transparent);pointer-events:none}
+.aimrule-vscroll:hover .aimrule-vscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}

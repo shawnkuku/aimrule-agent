@@ -515,6 +515,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-hscroll:hover{background:color-mix(in srgb, var(--aim-text) 14%, transparent)}
 .aimrule-hscroll-thumb{position:absolute;top:2px;left:0;height:6px;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 34%, transparent);pointer-events:none}
 .aimrule-hscroll:hover .aimrule-hscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
+.aimrule-vscroll{position:absolute;right:4px;top:12px;bottom:56px;width:10px;z-index:9;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 9%, transparent);cursor:pointer;touch-action:none}
+.aimrule-vscroll:hover{background:color-mix(in srgb, var(--aim-text) 14%, transparent)}
+.aimrule-vscroll-thumb{position:absolute;left:2px;top:0;width:6px;border-radius:999px;background:color-mix(in srgb, var(--aim-text) 34%, transparent);pointer-events:none}
+.aimrule-vscroll:hover .aimrule-vscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
@@ -2155,7 +2159,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const edgeRafRef = useRef(0);
     const interactionRef = useRef(null);
     const contentBoundsRef = useRef(null);
-    const hscrollDragRef = useRef(false);
+    const scrollbarDragRef = useRef(false);
     const canvasScrollRef = useRef(null);
     const saveTimerRef = useRef(null);
     const savedDocRef = useRef(null);
@@ -2498,12 +2502,17 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         edgeRafRef.current = 0;
       }
     }, []);
-    const applyHorizontalScroll = useCallback((scroll) => {
+    const applyScroll = useCallback((scrollX, scrollY) => {
       const info = canvasScrollRef.current;
       if (!info) return;
       const k = viewRef.current.k;
-      const clamped = Math.max(0, Math.min(scroll, info.maxScroll));
-      const next = { ...viewRef.current, x: -(info.minX + clamped) * k };
+      const clampedX = Math.max(0, Math.min(scrollX, info.maxX));
+      const clampedY = Math.max(0, Math.min(scrollY, info.maxY));
+      const next = {
+        ...viewRef.current,
+        x: -(info.minX + clampedX) * k,
+        y: -(info.minY + clampedY) * k
+      };
       viewRef.current = next;
       setView(next);
     }, []);
@@ -2512,31 +2521,49 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       const pointer = edgePointerRef.current;
       const stage = stageRef.current;
       const info = canvasScrollRef.current;
-      if (!pointer || !stage || !info || info.maxScroll <= 0) return;
+      if (!pointer || !stage || !info) return;
       const rect = stage.getBoundingClientRect();
-      if (!rect.width) return;
+      if (!rect.width || !rect.height) return;
       const x = pointer.clientX - rect.left;
-      if (x < 0 || x > rect.width) {
+      const y = pointer.clientY - rect.top;
+      if (x < 0 || x > rect.width || y < 0 || y > rect.height) {
         stopEdgeScroll();
         return;
       }
-      const edge = Math.min(64, rect.width * 0.16);
-      let direction = 0;
-      let strength = 0;
-      if (x < edge) {
-        direction = -1;
-        strength = 1 - x / edge;
-      } else if (x > rect.width - edge) {
-        direction = 1;
-        strength = 1 - (rect.width - x) / edge;
+      const edgeX = Math.min(64, rect.width * 0.16);
+      const edgeY = Math.min(64, rect.height * 0.16);
+      let directionX = 0;
+      let strengthX = 0;
+      if (x < edgeX) {
+        directionX = -1;
+        strengthX = 1 - x / edgeX;
+      } else if (x > rect.width - edgeX) {
+        directionX = 1;
+        strengthX = 1 - (rect.width - x) / edgeX;
       }
-      if (direction === 0) return;
+      let directionY = 0;
+      let strengthY = 0;
+      if (y < edgeY) {
+        directionY = -1;
+        strengthY = 1 - y / edgeY;
+      } else if (y > rect.height - edgeY) {
+        directionY = 1;
+        strengthY = 1 - (rect.height - y) / edgeY;
+      }
+      if (directionX === 0 && directionY === 0) return;
       const k = viewRef.current.k;
-      const currentScroll = -viewRef.current.x / k - info.minX;
-      const step = (2 + strength * 9) / k;
-      const nextScroll = Math.max(0, Math.min(currentScroll + direction * step, info.maxScroll));
-      if (Math.abs(nextScroll - currentScroll) < 0.01) return;
-      const next = { ...viewRef.current, x: -(info.minX + nextScroll) * k };
+      const currentScrollX = -viewRef.current.x / k - info.minX;
+      const currentScrollY = -viewRef.current.y / k - info.minY;
+      const stepX = directionX === 0 ? 0 : (2 + strengthX * 9) / k;
+      const stepY = directionY === 0 ? 0 : (2 + strengthY * 9) / k;
+      const nextScrollX = Math.max(0, Math.min(currentScrollX + directionX * stepX, info.maxX));
+      const nextScrollY = Math.max(0, Math.min(currentScrollY + directionY * stepY, info.maxY));
+      if (Math.abs(nextScrollX - currentScrollX) < 0.01 && Math.abs(nextScrollY - currentScrollY) < 0.01) return;
+      const next = {
+        ...viewRef.current,
+        x: -(info.minX + nextScrollX) * k,
+        y: -(info.minY + nextScrollY) * k
+      };
       viewRef.current = next;
       setView(next);
       if (interactionRef.current && typeof interactionRef.current.tick === "function") interactionRef.current.tick();
@@ -2544,10 +2571,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     }, [stopEdgeScroll]);
     const onStageMouseMove = useCallback(
       (event) => {
-        if (panning || hscrollDragRef.current) return;
+        if (panning || scrollbarDragRef.current) return;
         const interaction = interactionRef.current;
         if (interaction && interaction.type !== "node" && interaction.type !== "marquee") return;
-        if (event.target && event.target.closest && event.target.closest(".aimrule-hscroll")) return;
+        if (event.target && event.target.closest && event.target.closest(".aimrule-hscroll, .aimrule-vscroll")) return;
         if (!canvasScrollRef.current) return;
         edgePointerRef.current = { clientX: event.clientX, clientY: event.clientY };
         if (!edgeRafRef.current) edgeRafRef.current = requestFrame(edgeScrollTick);
@@ -2558,36 +2585,43 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       stopEdgeScroll();
     }, [stopEdgeScroll]);
     const onScrollbarDown = useCallback(
-      (event) => {
+      (event, axis) => {
         if (event.button !== 0) return;
         const info = canvasScrollRef.current;
         if (!info) return;
         event.preventDefault();
         event.stopPropagation();
         stopEdgeScroll();
+        const horizontal = axis !== "y";
+        const track = horizontal ? info.trackW : info.trackH;
+        const thumbSize = horizontal ? info.thumbW : info.thumbH;
+        const thumbPos = horizontal ? info.thumbX : info.thumbY;
+        const max = horizontal ? info.maxX : info.maxY;
+        if (max <= 1) return;
         const trackRect = event.currentTarget.getBoundingClientRect();
-        const clickX = event.clientX - trackRect.left;
-        let startScroll = info.scroll;
-        if (clickX < info.thumbX || clickX > info.thumbX + info.thumbW) {
-          const ratio = (clickX - info.thumbW / 2) / Math.max(1, info.trackW - info.thumbW);
-          startScroll = Math.max(0, Math.min(1, ratio)) * info.maxScroll;
-          applyHorizontalScroll(startScroll);
+        const click = horizontal ? event.clientX - trackRect.left : event.clientY - trackRect.top;
+        let startScroll = horizontal ? info.scrollX : info.scrollY;
+        if (click < thumbPos || click > thumbPos + thumbSize) {
+          const ratio = (click - thumbSize / 2) / Math.max(1, track - thumbSize);
+          startScroll = Math.max(0, Math.min(1, ratio)) * max;
+          applyScroll(horizontal ? startScroll : info.scrollX, horizontal ? info.scrollY : startScroll);
         }
-        const startX = event.clientX;
-        hscrollDragRef.current = true;
+        const start = horizontal ? event.clientX : event.clientY;
+        scrollbarDragRef.current = true;
         const onMove = (moveEvent) => {
-          const ratio = info.maxScroll / Math.max(1, info.trackW - info.thumbW);
-          applyHorizontalScroll(startScroll + (moveEvent.clientX - startX) * ratio);
+          const ratio = max / Math.max(1, track - thumbSize);
+          const next = startScroll + ((horizontal ? moveEvent.clientX : moveEvent.clientY) - start) * ratio;
+          applyScroll(horizontal ? next : info.scrollX, horizontal ? info.scrollY : next);
         };
         const onUp = () => {
-          hscrollDragRef.current = false;
+          scrollbarDragRef.current = false;
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
         };
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       },
-      [applyHorizontalScroll, stopEdgeScroll]
+      [applyScroll, stopEdgeScroll]
     );
     useEffect(() => () => stopEdgeScroll(), [stopEdgeScroll]);
     const zoomBy = useCallback((factor) => {
@@ -3937,28 +3971,55 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       if (visible.length === 0) return null;
       let minX = Infinity;
       let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
       for (const node of visible) {
         const position = posOf(node);
         minX = Math.min(minX, position.x);
         maxX = Math.max(maxX, position.x + NODE_W);
+        minY = Math.min(minY, position.y);
+        maxY = Math.max(maxY, position.y + NODE_H);
       }
-      if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
+      if (!Number.isFinite(minX) || !Number.isFinite(maxX) || !Number.isFinite(minY) || !Number.isFinite(maxY)) return null;
       const padding = 160;
-      return { minX: minX - padding, width: maxX - minX + padding * 2 };
+      return {
+        minX: minX - padding,
+        minY: minY - padding,
+        width: maxX - minX + padding * 2,
+        height: maxY - minY + padding * 2
+      };
     }, [visible]);
     contentBoundsRef.current = canvasBounds;
     const canvasScroll = useMemo(() => {
-      if (!canvasBounds || stageSize.width <= 0) return null;
+      if (!canvasBounds || stageSize.width <= 0 || stageSize.height <= 0) return null;
       const visibleWidth = stageSize.width / view.k;
-      const maxScroll = canvasBounds.width - visibleWidth;
-      if (maxScroll <= 1) return null;
+      const visibleHeight = stageSize.height / view.k;
+      const maxX = Math.max(0, canvasBounds.width - visibleWidth);
+      const maxY = Math.max(0, canvasBounds.height - visibleHeight);
+      if (maxX <= 1 && maxY <= 1) return null;
       const trackW = Math.max(80, stageSize.width - 24);
+      const trackH = Math.max(80, stageSize.height - 68);
       const thumbW = Math.max(36, Math.min(trackW, trackW * (visibleWidth / canvasBounds.width)));
-      const worldLeft = -view.x / view.k;
-      const scroll = Math.max(0, Math.min(worldLeft - canvasBounds.minX, maxScroll));
-      const thumbX = scroll / maxScroll * Math.max(0, trackW - thumbW);
-      return { minX: canvasBounds.minX, maxScroll, scroll, trackW, thumbW, thumbX };
-    }, [canvasBounds, stageSize.width, view.k, view.x]);
+      const thumbH = Math.max(36, Math.min(trackH, trackH * (visibleHeight / canvasBounds.height)));
+      const scrollX = Math.max(0, Math.min(-view.x / view.k - canvasBounds.minX, maxX));
+      const scrollY = Math.max(0, Math.min(-view.y / view.k - canvasBounds.minY, maxY));
+      return {
+        minX: canvasBounds.minX,
+        minY: canvasBounds.minY,
+        maxX,
+        maxY,
+        hasX: maxX > 1,
+        hasY: maxY > 1,
+        scrollX,
+        scrollY,
+        trackW,
+        trackH,
+        thumbW,
+        thumbH,
+        thumbX: maxX > 0 ? scrollX / maxX * Math.max(0, trackW - thumbW) : 0,
+        thumbY: maxY > 0 ? scrollY / maxY * Math.max(0, trackH - thumbH) : 0
+      };
+    }, [canvasBounds, stageSize.width, stageSize.height, view.k, view.x, view.y]);
     canvasScrollRef.current = canvasScroll;
     if (!doc) {
       return h("div", { className: `aimrule-root${mode === "tab" ? " aimrule-root-tab" : ""}`, "data-mode": mode }, h("style", null, CSS), h("div", { className: "aimrule-loading" }, "\u6B63\u5728\u52A0\u8F7D AimRule \u753B\u5E03\u2026"));
@@ -4731,16 +4792,28 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             )
           ) : null,
           marquee ? h("div", { className: "aimrule-marquee", style: { left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h } }) : null,
-          canvasScroll ? h(
+          canvasScroll && canvasScroll.hasX ? h(
             "div",
             {
               className: "aimrule-hscroll",
               title: "\u62D6\u52A8\u753B\u5E03\u6C34\u5E73\u4F4D\u7F6E",
-              onMouseDown: onScrollbarDown
+              onMouseDown: (event) => onScrollbarDown(event, "x")
             },
             h("div", {
               className: "aimrule-hscroll-thumb",
               style: { width: `${canvasScroll.thumbW}px`, transform: `translateX(${canvasScroll.thumbX}px)` }
+            })
+          ) : null,
+          canvasScroll && canvasScroll.hasY ? h(
+            "div",
+            {
+              className: "aimrule-vscroll",
+              title: "\u62D6\u52A8\u753B\u5E03\u5782\u76F4\u4F4D\u7F6E",
+              onMouseDown: (event) => onScrollbarDown(event, "y")
+            },
+            h("div", {
+              className: "aimrule-vscroll-thumb",
+              style: { height: `${canvasScroll.thumbH}px`, transform: `translateY(${canvasScroll.thumbY}px)` }
             })
           ) : null,
           toast ? h("div", { className: "aimrule-toast", "data-tone": toast.tone }, toast.text) : null,
