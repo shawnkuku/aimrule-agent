@@ -93,10 +93,11 @@ legacy Office import.
 4. **Refine** — drag nodes, connect handles, double-click a module to enter it;
    the right inspector edits the selected node. On a narrow tab the inspector
    becomes a drawer over the canvas.
-5. **Trace** — a node that quotes source code shows `§ file:line`. Click it to
-   open the workspace file at that line; the file preview then reveals the
-   workspace navigator beside it with the file's ancestors expanded. Use **选择**
-   in the inspector to pick a file from the Harness file tree.
+5. **Trace** — a node that quotes source code shows `§ file:line`. Click it, or
+   use the inspector's single **定位** action, to open the workspace file at that
+   line; the file preview then reveals the workspace navigator beside it with the
+   file's ancestors expanded. When no file is recorded yet, **定位** opens the
+   workspace file picker and navigates to the picked file right away.
 6. **Verify and ship** — run **测试** (Tests), then **导出** (Export) for Mermaid,
    pseudocode, YAML, and test cases.
 
@@ -247,9 +248,9 @@ PDF / 旧版 Office 时需要。
    `aimrule_canvas` 等工具更新画布。
 4. **调整**：拖节点、拉连线、双击模块进入；右侧检查器编辑选中节点。页签较窄时，
    检查器会变成覆盖在画布右侧的抽屉。
-5. **溯源**：引用了源码的节点会显示 `§ 文件:行`。点它会在记录的行号打开工作区文件，
-   预览旁会自动展开工作区文件树并定位到该文件；检查器里的 **选择** 也可以用
-   Harness 文件树挑文件。
+5. **溯源**：引用了源码的节点会显示 `§ 文件:行`。点它，或点检查器里唯一的
+   **定位**，会在记录的行号打开工作区文件，预览旁自动展开文件树并定位到该文件。
+   还没有记录文件时，**定位** 会先打开工作区文件选择器，选中后直接跳到该文件。
 6. **验证并交付**：点 **测试** 跑用例，点 **导出** 拿 Mermaid、伪代码、YAML 和
    测试用例。
 

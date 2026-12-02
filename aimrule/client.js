@@ -2108,6 +2108,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [canvasTool, setCanvasTool] = useState("select");
     const [exportTab, setExportTab] = useState("flow.md");
     const [sourcePicker, setSourcePicker] = useState(false);
+    const [sourcePickerNavigate, setSourcePickerNavigate] = useState(false);
     const [sourceTargetId, setSourceTargetId] = useState("");
     const [workspaceEntries, setWorkspaceEntries] = useState([]);
     const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -2972,8 +2973,9 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       }
     }, [workspaceLoading, workspaceQuery]);
     const openSourcePicker = useCallback(
-      (nodeId) => {
+      (nodeId, navigate) => {
         setSourceTargetId(nodeId || "");
+        setSourcePickerNavigate(Boolean(navigate));
         setSourcePicker(true);
         setWorkspaceFilter("");
         if (workspaceEntries.length === 0) loadWorkspaceRefs();
@@ -2999,17 +3001,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       },
       [notify, props]
     );
-    const openWorkspaceTree = useCallback(() => {
-      if (typeof props.openFileTree !== "function") {
-        notify("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811", "error");
-        return;
-      }
-      try {
-        props.openFileTree();
-      } catch (caught) {
-        notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u6811\u5931\u8D25", "error");
-      }
-    }, [notify, props]);
     const insertCanvasContext = useCallback(async () => {
       const current2 = docRef.current;
       if (!current2) return;
@@ -3065,6 +3056,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     );
     useEffect(() => {
       setSourcePicker(false);
+      setSourcePickerNavigate(false);
       setSourceTargetId("");
       setWorkspaceEntries([]);
       setNotes([]);
@@ -3075,6 +3067,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       if (!next || next === sessionId) return;
       setSessionId(next);
       setSourcePicker(false);
+      setSourcePickerNavigate(false);
       setSourceTargetId("");
       setWorkspaceEntries([]);
       setNotes([]);
@@ -3661,8 +3654,12 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         patchNode(sourceTargetId, { file: entry.path, line: 1, endLine: 1 });
         setSourcePicker(false);
         notify(`\u5DF2\u628A ${entry.path} \u8BBE\u4E3A\u8282\u70B9\u6765\u6E90`);
+        if (sourcePickerNavigate) {
+          openSourceLocation({ file: entry.path, line: 1 });
+          setSourcePickerNavigate(false);
+        }
       },
-      [notify, patchNode, sourceTargetId]
+      [notify, openSourceLocation, patchNode, sourcePickerNavigate, sourceTargetId]
     );
     const ignoreWorkspaceMenu = useCallback((event) => {
       if (event && typeof event.preventDefault === "function") event.preventDefault();
@@ -4801,21 +4798,20 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                         "data-kind": "primary",
                         onClick: () => {
                           if (!single.data.file) {
-                            openSourcePicker(single.id);
+                            openSourcePicker(single.id, true);
                             return;
                           }
                           openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 });
                         }
                       },
-                      "\u5B9A\u4F4D\u4EE3\u7801"
+                      "\u5B9A\u4F4D"
                     ),
-                    h("button", { type: "button", className: "aimrule-btn", onClick: openWorkspaceTree }, "\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811"),
                     single.data.line > 0 ? h("span", { className: "aimrule-source-meta" }, `${baseName(single.data.file)}:${single.data.line}`) : null
                   ),
                   !single.data.file ? h(
                     "p",
                     { className: "aimrule-hint" },
-                    "\u8FD8\u6CA1\u6709\u8BB0\u5F55\u6765\u6E90\u4F4D\u7F6E\u3002\u70B9\u300C\u9009\u62E9\u300D\u4ECE\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u6311\u9009\uFF0C\u6216\u76F4\u63A5\u586B\u5199\u8DEF\u5F84\u548C\u884C\u53F7\u3002"
+                    "\u8FD8\u6CA1\u6709\u8BB0\u5F55\u6765\u6E90\u4F4D\u7F6E\u3002\u70B9\u300C\u9009\u62E9\u300D\u4ECE\u5DE5\u4F5C\u533A\u6587\u4EF6\u6311\u9009\uFF0C\u6216\u76F4\u63A5\u586B\u5199\u8DEF\u5F84\u548C\u884C\u53F7\u3002"
                   ) : null
                 ),
                 h(
@@ -5566,11 +5562,6 @@ ${content}`).join("");
       }
     }, 350);
   }
-  function openFilesInSidebar(client) {
-    const sidebar = client && (client.sidebarRight || (typeof client.get === "function" ? client.get("sidebarRight") : null));
-    if (!sidebar || typeof sidebar.openTab !== "function") throw new Error("Harness \u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E0D\u53EF\u7528");
-    sidebar.openTab("files");
-  }
   function insertIntoMainComposer(client, sessionId, text) {
     const body = String(text || "").trim();
     if (!body) throw new Error("\u6CA1\u6709\u53EF\u63D2\u5165\u7684\u5185\u5BB9");
@@ -5640,7 +5631,6 @@ ${body}` : body);
       lockedProjectLabel: cwd ? baseName(cwd) : "",
       tabVisible: tab ? tab.visible : true,
       openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
-      openFileTree: () => openFilesInSidebar(client),
       insertToConversation: (text) => insertIntoMainComposer(client, sessionId, text)
     });
   }

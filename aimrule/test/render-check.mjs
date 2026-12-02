@@ -205,7 +205,6 @@ const useWorkspaces = (selector) =>
   })
 const openedSources = []
 const insertedContexts = []
-let fileTreeOpened = 0
 await React.act(async () => {
   root.render(
     React.createElement(Page, {
@@ -214,9 +213,6 @@ await React.act(async () => {
       useWorkspaces,
       readCurrentSession: () => 'sess-1',
       openSource: (location) => openedSources.push(location),
-      openFileTree: () => {
-        fileTreeOpened += 1
-      },
       insertToConversation: (text) => {
         insertedContexts.push(text)
         return 'inserted'
@@ -309,16 +305,12 @@ console.log(`${wired ? 'PASS' : 'FAIL'} plugin registers the tab type, body, and
 if (!wired) failed += 1
 
 const openedResources = []
-let openedKinds = []
 const sidebarClient = {
   get(service) {
     if (service === 'sidebarRight') {
       return {
         openResource(address, options) {
           openedResources.push({ address, options })
-        },
-        openTab(kind) {
-          openedKinds.push(kind)
         },
       }
     }
@@ -359,9 +351,6 @@ const navigatorRevealed = invokedCommands.length === 1 && invokedCommands[0].id 
 console.log(`${navigatorRevealed ? 'PASS' : 'FAIL'} file preview reveals the workspace navigator beside the opened line`)
 if (!navigatorRevealed) failed += 1
 
-tabApi.openFilesInSidebar(sidebarClient)
-console.log(`${openedKinds[0] === 'files' ? 'PASS' : 'FAIL'} the files-page entry opens the workspace navigator`)
-if (openedKinds[0] !== 'files') failed += 1
 
 let composerMode = 'insert'
 const composerInput = {
@@ -437,7 +426,7 @@ const lineInput = [...container.querySelectorAll('.aimrule-inspector input[type=
 console.log(`${fileInput && lineInput ? 'PASS' : 'FAIL'} inspector exposes the node's code location`)
 if (!(fileInput && lineInput)) failed += 1
 await React.act(async () => {
-  findButton('定位代码').click()
+  findButton('定位').click()
 })
 const inspectorOpened = openedSources[1] && openedSources[1].file === 'src/policy.ts'
 console.log(`${inspectorOpened ? 'PASS' : 'FAIL'} inspector locate button opens the recorded line`)
@@ -459,11 +448,6 @@ const sourcePicked = !container.querySelector('.aimrule-source-modal') && (conta
 console.log(`${sourcePicked ? 'PASS' : 'FAIL'} picking a workspace file records it on the node`)
 if (!sourcePicked) failed += 1
 
-await React.act(async () => {
-  findButton('工作区文件树').click()
-})
-console.log(`${fileTreeOpened === 1 ? 'PASS' : 'FAIL'} the inspector opens the workspace file navigator`)
-if (fileTreeOpened !== 1) failed += 1
 
 
 /* ---------------------------------------------------- canvas pan + menu */

@@ -300,6 +300,7 @@ export default function AimRulePage(props) {
   const [canvasTool, setCanvasTool] = useState('select')
   const [exportTab, setExportTab] = useState('flow.md')
   const [sourcePicker, setSourcePicker] = useState(false)
+  const [sourcePickerNavigate, setSourcePickerNavigate] = useState(false)
   const [sourceTargetId, setSourceTargetId] = useState('')
   const [workspaceEntries, setWorkspaceEntries] = useState([])
   const [workspaceLoading, setWorkspaceLoading] = useState(false)
@@ -1260,8 +1261,9 @@ export default function AimRulePage(props) {
   }, [workspaceLoading, workspaceQuery])
 
   const openSourcePicker = useCallback(
-    (nodeId) => {
+    (nodeId, navigate) => {
       setSourceTargetId(nodeId || '')
+      setSourcePickerNavigate(Boolean(navigate))
       setSourcePicker(true)
       setWorkspaceFilter('')
       if (workspaceEntries.length === 0) loadWorkspaceRefs()
@@ -1288,19 +1290,6 @@ export default function AimRulePage(props) {
     },
     [notify, props],
   )
-
-  const openWorkspaceTree = useCallback(() => {
-    if (typeof props.openFileTree !== 'function') {
-      notify('当前环境不支持工作区文件树', 'error')
-      return
-    }
-    try {
-      props.openFileTree()
-    } catch (caught) {
-      notify(caught.message || '打开文件树失败', 'error')
-    }
-  }, [notify, props])
-
 
   const insertCanvasContext = useCallback(async () => {
     const current = docRef.current
@@ -1359,6 +1348,7 @@ export default function AimRulePage(props) {
 
   useEffect(() => {
     setSourcePicker(false)
+    setSourcePickerNavigate(false)
     setSourceTargetId('')
     setWorkspaceEntries([])
     setNotes([])
@@ -1370,6 +1360,7 @@ export default function AimRulePage(props) {
     if (!next || next === sessionId) return
     setSessionId(next)
     setSourcePicker(false)
+    setSourcePickerNavigate(false)
     setSourceTargetId('')
     setWorkspaceEntries([])
     setNotes([])
@@ -2014,8 +2005,12 @@ export default function AimRulePage(props) {
       patchNode(sourceTargetId, { file: entry.path, line: 1, endLine: 1 })
       setSourcePicker(false)
       notify(`已把 ${entry.path} 设为节点来源`)
+      if (sourcePickerNavigate) {
+        openSourceLocation({ file: entry.path, line: 1 })
+        setSourcePickerNavigate(false)
+      }
     },
-    [notify, patchNode, sourceTargetId],
+    [notify, openSourceLocation, patchNode, sourcePickerNavigate, sourceTargetId],
   )
   const ignoreWorkspaceMenu = useCallback((event) => {
     if (event && typeof event.preventDefault === 'function') event.preventDefault()
@@ -3228,15 +3223,14 @@ export default function AimRulePage(props) {
                               'data-kind': 'primary',
                               onClick: () => {
                                 if (!single.data.file) {
-                                  openSourcePicker(single.id)
+                                  openSourcePicker(single.id, true)
                                   return
                                 }
                                 openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 })
                               },
                             },
-                            '定位代码',
+                            '定位',
                           ),
-                          h('button', { type: 'button', className: 'aimrule-btn', onClick: openWorkspaceTree }, '工作区文件树'),
                           single.data.line > 0
                             ? h('span', { className: 'aimrule-source-meta' }, `${baseName(single.data.file)}:${single.data.line}`)
                             : null,
@@ -3245,7 +3239,7 @@ export default function AimRulePage(props) {
                           ? h(
                               'p',
                               { className: 'aimrule-hint' },
-                              '还没有记录来源位置。点「选择」从工作区文件树挑选，或直接填写路径和行号。',
+                              '还没有记录来源位置。点「选择」从工作区文件挑选，或直接填写路径和行号。',
                             )
                           : null,
                       ),
@@ -4049,13 +4043,6 @@ export function openSourceInSidebar(client, sessionId, locator) {
   }, 350)
 }
 
-/** Show the workspace navigator (the files page) in the right Sidebar. */
-export function openFilesInSidebar(client) {
-  const sidebar = client && (client.sidebarRight || (typeof client.get === 'function' ? client.get('sidebarRight') : null))
-  if (!sidebar || typeof sidebar.openTab !== 'function') throw new Error('Harness 工作区文件树不可用')
-  sidebar.openTab('files')
-}
-
 /**
  * Put text into the Session's Harness composer without sending it. The quote
  * insertion keeps an existing draft and its reference chips; when that is not
@@ -4136,7 +4123,6 @@ export function AimRuleTabBody(props) {
     lockedProjectLabel: cwd ? baseName(cwd) : '',
     tabVisible: tab ? tab.visible : true,
     openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
-    openFileTree: () => openFilesInSidebar(client),
     insertToConversation: (text) => insertIntoMainComposer(client, sessionId, text),
   })
 }
