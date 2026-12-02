@@ -306,6 +306,22 @@ const hoverScrolled = container.querySelector('.aimrule-world').style.transform 
 console.log(`${hoverScrolled ? 'FAIL' : 'PASS'} hovering the edge alone does not scroll`)
 if (hoverScrolled) failed += 1
 
+/* ---------------------------------------------------- edge dragging */
+
+const edgeHit = container.querySelector('[data-edge-id="e1"] .aimrule-edge-hit')
+const edgePath = () => container.querySelector('[data-edge-id="e1"] .aimrule-edge')?.getAttribute('d')
+const edgeBefore = edgePath()
+await React.act(async () => {
+  edgeHit.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 480, clientY: 200 }))
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 520, clientY: 250 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+const edgeAfter = edgePath()
+const edgeDragged = Boolean(edgeHit) && edgeBefore !== edgeAfter && Boolean(container.querySelector('.aimrule-edge-handle'))
+console.log(`${edgeDragged ? 'PASS' : 'FAIL'} dragging a connection line bends it and shows the handle`)
+if (!edgeDragged) failed += 1
+
 /* ---------------------------------------------------- layout directions */
 
 const layoutButton = () => container.querySelector('.aimrule-layout-wrap button')

@@ -218,9 +218,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-vscroll:hover .aimrule-vscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
+.aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:grab}
 .aimrule-edge{fill:none;stroke:var(--aimrule-edge);stroke-width:1.6}
 .aimrule-edge[data-selected=true]{stroke:var(--aim-accent);stroke-width:2.4}
+.aimrule-edge-handle{fill:var(--aim-base);stroke:var(--aim-accent);stroke-width:1.6;cursor:grab;pointer-events:all}
+.aimrule-edge-handle:hover{fill:var(--aim-accent-soft)}
 .aimrule-edge-label{font-size:11px;fill:var(--aim-muted);paint-order:stroke;stroke:var(--aim-base);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;border-radius:12px;border:.5px solid var(--aim-line);background:var(--aim-layer);
   box-shadow:0 1px 2px rgba(0,0,0,.12);padding:11px 12px;display:flex;flex-direction:column;gap:3px;cursor:grab;user-select:none;overflow:hidden;transition:box-shadow .12s,border-color .12s}

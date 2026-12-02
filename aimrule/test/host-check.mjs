@@ -36,6 +36,16 @@ assert.equal(optionalState.nodes[0].type, 'database')
 assert.equal(optionalState.nodes[0].data.action, '读取 dbo.Wage')
 console.log('PASS optional node types survive host normalization')
 
+const bent = normalizeState({
+  nodes: [
+    { id: 'n1', type: 'start', data: { label: 'S' } },
+    { id: 'n2', type: 'end', data: { label: 'E' } },
+  ],
+  edges: [{ id: 'e1', source: 'n1', target: 'n2', bend: { x: 24, y: -12 } }],
+})
+assert.deepEqual(bent.edges[0].bend, { x: 24, y: -12 })
+console.log('PASS edge bend survives host normalization')
+
 const moduleNodes = [
   { id: 'm1', type: 'module', data: { label: 'A' } },
   { id: 'm2', type: 'module', data: { label: 'B' } },

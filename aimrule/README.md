@@ -116,6 +116,8 @@ legacy Office import.
   and both can be dragged.
 - Drag a node to move; drag its right handle to connect; double-click a module to
   enter it.
+- Drag a connection line (or its selected round handle) to bend it around other
+  nodes; the edge inspector's **拉直连线** resets the curve.
 - Right-click a node for **属性**, copy, insert-into-main-chat, merge, or delete;
   right-click blank space to create/copy/paste.
 - Auto layout offers **vertical** (default, top-to-bottom) and **horizontal**
@@ -292,6 +294,8 @@ PDF / 旧版 Office 时需要。
   单纯悬停边缘或拖动单个节点不会触发。内容超出视口时底部和右侧出现可拖动的
   横向/纵向滚动条。
 - 拖节点移动；拖右侧端点连线；双击模块进入内部。
+- 拖拽连线（或选中后的圆点）可以拉扯弧度、绕开其他节点；连线检查器里的
+  **拉直连线** 可恢复默认曲线。
 - 右键节点：属性、复制、插入主对话、合并模块、删除；右键空白：新建/复制/粘贴。
 - 自动布局提供 **纵向**（默认，自上而下）和 **横向**（从左到右），在工具条或
   「更多工具」菜单里选择。

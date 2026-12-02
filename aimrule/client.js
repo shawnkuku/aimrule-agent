@@ -217,16 +217,26 @@
     }
     return result;
   }
-  function edgePath(a, b) {
+  function edgePath(a, b, bend) {
     const ax = a.x + NODE_W;
     const ay = a.y + NODE_H / 2;
     const bx = b.x;
     const by = b.y + NODE_H / 2;
+    const offsetX = Number(bend && bend.x) || 0;
+    const offsetY = Number(bend && bend.y) || 0;
     const distance = Math.abs(bx - ax);
     const curve = Math.max(48, Math.min(180, distance * 0.5));
-    if (bx >= ax) return `M${ax},${ay} C${ax + curve},${ay} ${bx - curve},${by} ${bx},${by}`;
+    if (bx >= ax) {
+      return `M${ax},${ay} C${ax + curve + offsetX},${ay + offsetY} ${bx - curve + offsetX},${by + offsetY} ${bx},${by}`;
+    }
     const lift = 60 + Math.min(120, Math.abs(by - ay) * 0.2);
-    return `M${ax},${ay} C${ax + lift},${ay - lift} ${bx - lift},${by - lift} ${bx},${by}`;
+    return `M${ax},${ay} C${ax + lift + offsetX},${ay - lift + offsetY} ${bx - lift + offsetX},${by - lift + offsetY} ${bx},${by}`;
+  }
+  function edgeHandlePoint(a, b, bend) {
+    return {
+      x: (a.x + NODE_W + b.x) / 2 + (Number(bend && bend.x) || 0),
+      y: (a.y + NODE_H + b.y) / 2 + (Number(bend && bend.y) || 0)
+    };
   }
   function defaultData(type) {
     return {
@@ -637,9 +647,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-vscroll:hover .aimrule-vscroll-thumb{background:color-mix(in srgb, var(--aim-text) 48%, transparent)}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
+.aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:grab}
 .aimrule-edge{fill:none;stroke:var(--aimrule-edge);stroke-width:1.6}
 .aimrule-edge[data-selected=true]{stroke:var(--aim-accent);stroke-width:2.4}
+.aimrule-edge-handle{fill:var(--aim-base);stroke:var(--aim-accent);stroke-width:1.6;cursor:grab;pointer-events:all}
+.aimrule-edge-handle:hover{fill:var(--aim-accent-soft)}
 .aimrule-edge-label{font-size:11px;fill:var(--aim-muted);paint-order:stroke;stroke:var(--aim-base);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;border-radius:12px;border:.5px solid var(--aim-line);background:var(--aim-layer);
   box-shadow:0 1px 2px rgba(0,0,0,.12);padding:11px 12px;display:flex;flex-direction:column;gap:3px;cursor:grab;user-select:none;overflow:hidden;transition:box-shadow .12s,border-color .12s}
@@ -3154,6 +3166,63 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       },
       [addEdge, toWorld]
     );
+    const resetEdgeBend = useCallback(
+      (edgeId) => {
+        pushHistoryOnce();
+        mutate(
+          (state) => ({
+            ...state,
+            edges: state.edges.map((edge) => edge.id === edgeId ? { ...edge, bend: { x: 0, y: 0 } } : edge)
+          }),
+          { history: false }
+        );
+      },
+      [mutate, pushHistoryOnce]
+    );
+    const beginEdgeDrag = useCallback(
+      (event, edge) => {
+        if (event.button !== 0) return;
+        event.stopPropagation();
+        event.preventDefault();
+        setSelectedEdge(edge.id);
+        setSelection([]);
+        selectionRef.current = [];
+        const current2 = docRef.current;
+        if (!current2) return;
+        const start = toWorld(event.clientX, event.clientY);
+        const base = {
+          x: Number(edge.bend && edge.bend.x) || 0,
+          y: Number(edge.bend && edge.bend.y) || 0
+        };
+        let moved = false;
+        pushHistoryOnce();
+        const onMove = (moveEvent) => {
+          const point = toWorld(moveEvent.clientX, moveEvent.clientY);
+          const dx = point.x - start.x;
+          const dy = point.y - start.y;
+          if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
+          moved = true;
+          const live = docRef.current;
+          if (!live) return;
+          const bend = { x: Math.round((base.x + dx) * 10) / 10, y: Math.round((base.y + dy) * 10) / 10 };
+          applyDoc(
+            { ...live, edges: live.edges.map((item) => item.id === edge.id ? { ...item, bend } : item) },
+            { history: false }
+          );
+        };
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          if (!moved) {
+            const previous = pastRef.current.pop();
+            if (previous) futureRef.current = [];
+          }
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      },
+      [applyDoc, pushHistoryOnce, toWorld]
+    );
     const finishConnect = useCallback(
       (event, targetId) => {
         if (!pendingEdge) return;
@@ -4954,9 +5023,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               ...visibleEdges.map((edge) => {
                 const from = nodeRect(edge.source);
                 const to = nodeRect(edge.target);
-                const pathData = edgePath(from, to);
-                const midX = (from.x + NODE_W + to.x) / 2;
-                const midY = (from.y + to.y + NODE_H) / 2;
+                const pathData = edgePath(from, to, edge.bend);
+                const handle = edgeHandlePoint(from, to, edge.bend);
                 return h(
                   "g",
                   { key: edge.id, "data-edge-id": edge.id },
@@ -4964,14 +5032,16 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                   h("path", {
                     className: "aimrule-edge-hit",
                     d: pathData,
-                    onMouseDown: (event) => {
-                      event.stopPropagation();
-                      setSelectedEdge(edge.id);
-                      setSelection([]);
-                      selectionRef.current = [];
-                    }
+                    onMouseDown: (event) => beginEdgeDrag(event, edge)
                   }),
-                  edge.label ? h("text", { className: "aimrule-edge-label", x: midX, y: midY - 4, textAnchor: "middle" }, edge.label) : null
+                  edge.label ? h("text", { className: "aimrule-edge-label", x: handle.x, y: handle.y - 4, textAnchor: "middle" }, edge.label) : null,
+                  selectedEdge === edge.id ? h("circle", {
+                    className: "aimrule-edge-handle",
+                    cx: handle.x,
+                    cy: handle.y,
+                    r: 6,
+                    onMouseDown: (event) => beginEdgeDrag(event, edge)
+                  }) : null
                 );
               }),
               pendingEdge ? h("path", {
@@ -5409,6 +5479,13 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 "div",
                 { className: "aimrule-edge-path" },
                 `${nodeMap.get(selectedEdgeObj.source) ? nodeMap.get(selectedEdgeObj.source).data.label : selectedEdgeObj.source} \u2192 ${nodeMap.get(selectedEdgeObj.target) ? nodeMap.get(selectedEdgeObj.target).data.label : selectedEdgeObj.target}`
+              ),
+              h(
+                "div",
+                { className: "aimrule-field" },
+                h("span", { className: "aimrule-field-label" }, "\u8FDE\u7EBF\u5F62\u72B6"),
+                h("button", { className: "aimrule-btn", onClick: () => resetEdgeBend(selectedEdgeObj.id) }, "\u62C9\u76F4\u8FDE\u7EBF"),
+                h("span", { className: "aimrule-hint" }, "\u62D6\u62FD\u8FDE\u7EBF\u6216\u9009\u4E2D\u540E\u7684\u5706\u70B9\u53EF\u8C03\u6574\u5F27\u5EA6")
               )
             ) : [
               h(

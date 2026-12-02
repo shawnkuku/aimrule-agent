@@ -68,11 +68,22 @@ export function cleanEdge(raw, index, ids) {
   const source = str(raw.source)
   const target = str(raw.target)
   if (!ids.has(source) || !ids.has(target) || source === target) return null
+  const bendRaw = raw.bend && typeof raw.bend === 'object' ? raw.bend : null
+  const bendX = bendRaw ? number(bendRaw.x) : NaN
+  const bendY = bendRaw ? number(bendRaw.y) : NaN
+  const bend =
+    bendRaw && (Number.isFinite(bendX) || Number.isFinite(bendY))
+      ? {
+          x: Number.isFinite(bendX) ? Math.max(-20_000, Math.min(20_000, bendX)) : 0,
+          y: Number.isFinite(bendY) ? Math.max(-20_000, Math.min(20_000, bendY)) : 0,
+        }
+      : undefined
   return {
     id: str(raw.id).trim() || `e${index + 1}`,
     source,
     target,
     label: str(raw.label).slice(0, 40),
+    ...(bend ? { bend } : {}),
   }
 }
 

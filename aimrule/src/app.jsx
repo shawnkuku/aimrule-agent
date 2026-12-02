@@ -1,7 +1,7 @@
 import { h, useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, edgeHandlePoint, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, ProjectPicker } from './components.jsx'
 
@@ -1271,6 +1271,65 @@ export default function AimRulePage(props) {
       window.addEventListener('mouseup', onUp)
     },
     [addEdge, toWorld],
+  )
+
+  const resetEdgeBend = useCallback(
+    (edgeId) => {
+      pushHistoryOnce()
+      mutate(
+        (state) => ({
+          ...state,
+          edges: state.edges.map((edge) => (edge.id === edgeId ? { ...edge, bend: { x: 0, y: 0 } } : edge)),
+        }),
+        { history: false },
+      )
+    },
+    [mutate, pushHistoryOnce],
+  )
+
+  const beginEdgeDrag = useCallback(
+    (event, edge) => {
+      if (event.button !== 0) return
+      event.stopPropagation()
+      event.preventDefault()
+      setSelectedEdge(edge.id)
+      setSelection([])
+      selectionRef.current = []
+      const current = docRef.current
+      if (!current) return
+      const start = toWorld(event.clientX, event.clientY)
+      const base = {
+        x: Number(edge.bend && edge.bend.x) || 0,
+        y: Number(edge.bend && edge.bend.y) || 0,
+      }
+      let moved = false
+      pushHistoryOnce()
+      const onMove = (moveEvent) => {
+        const point = toWorld(moveEvent.clientX, moveEvent.clientY)
+        const dx = point.x - start.x
+        const dy = point.y - start.y
+        if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return
+        moved = true
+        const live = docRef.current
+        if (!live) return
+        const bend = { x: Math.round((base.x + dx) * 10) / 10, y: Math.round((base.y + dy) * 10) / 10 }
+        applyDoc(
+          { ...live, edges: live.edges.map((item) => (item.id === edge.id ? { ...item, bend } : item)) },
+          { history: false },
+        )
+      }
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove)
+        window.removeEventListener('mouseup', onUp)
+        if (!moved) {
+          const previous = pastRef.current.pop()
+          if (previous) futureRef.current = []
+        }
+      }
+      window.addEventListener('mousemove', onMove)
+      window.addEventListener('mouseup', onUp)
+    },
+    [applyDoc, pushHistoryOnce, toWorld],
   )
 
   const finishConnect = useCallback(
@@ -3212,9 +3271,8 @@ export default function AimRulePage(props) {
             ...visibleEdges.map((edge) => {
               const from = nodeRect(edge.source)
               const to = nodeRect(edge.target)
-              const pathData = edgePath(from, to)
-              const midX = (from.x + NODE_W + to.x) / 2
-              const midY = (from.y + to.y + NODE_H) / 2
+              const pathData = edgePath(from, to, edge.bend)
+              const handle = edgeHandlePoint(from, to, edge.bend)
               return h(
                 'g',
                 { key: edge.id, 'data-edge-id': edge.id },
@@ -3222,14 +3280,18 @@ export default function AimRulePage(props) {
                 h('path', {
                   className: 'aimrule-edge-hit',
                   d: pathData,
-                  onMouseDown: (event) => {
-                    event.stopPropagation()
-                    setSelectedEdge(edge.id)
-                    setSelection([])
-                    selectionRef.current = []
-                  },
+                  onMouseDown: (event) => beginEdgeDrag(event, edge),
                 }),
-                edge.label ? h('text', { className: 'aimrule-edge-label', x: midX, y: midY - 4, textAnchor: 'middle' }, edge.label) : null,
+                edge.label ? h('text', { className: 'aimrule-edge-label', x: handle.x, y: handle.y - 4, textAnchor: 'middle' }, edge.label) : null,
+                selectedEdge === edge.id
+                  ? h('circle', {
+                      className: 'aimrule-edge-handle',
+                      cx: handle.x,
+                      cy: handle.y,
+                      r: 6,
+                      onMouseDown: (event) => beginEdgeDrag(event, edge),
+                    })
+                  : null,
               )
             }),
             pendingEdge
@@ -3707,6 +3769,13 @@ export default function AimRulePage(props) {
                         'div',
                         { className: 'aimrule-edge-path' },
                         `${nodeMap.get(selectedEdgeObj.source) ? nodeMap.get(selectedEdgeObj.source).data.label : selectedEdgeObj.source} → ${nodeMap.get(selectedEdgeObj.target) ? nodeMap.get(selectedEdgeObj.target).data.label : selectedEdgeObj.target}`,
+                      ),
+                      h(
+                        'div',
+                        { className: 'aimrule-field' },
+                        h('span', { className: 'aimrule-field-label' }, '连线形状'),
+                        h('button', { className: 'aimrule-btn', onClick: () => resetEdgeBend(selectedEdgeObj.id) }, '拉直连线'),
+                        h('span', { className: 'aimrule-hint' }, '拖拽连线或选中后的圆点可调整弧度'),
                       ),
                     )
                   : [

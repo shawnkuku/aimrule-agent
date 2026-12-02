@@ -200,16 +200,28 @@ export function pathOf(doc, id) {
   return result
 }
 
-export function edgePath(a, b) {
+export function edgePath(a, b, bend) {
   const ax = a.x + NODE_W
   const ay = a.y + NODE_H / 2
   const bx = b.x
   const by = b.y + NODE_H / 2
+  const offsetX = Number(bend && bend.x) || 0
+  const offsetY = Number(bend && bend.y) || 0
   const distance = Math.abs(bx - ax)
   const curve = Math.max(48, Math.min(180, distance * 0.5))
-  if (bx >= ax) return `M${ax},${ay} C${ax + curve},${ay} ${bx - curve},${by} ${bx},${by}`
+  if (bx >= ax) {
+    return `M${ax},${ay} C${ax + curve + offsetX},${ay + offsetY} ${bx - curve + offsetX},${by + offsetY} ${bx},${by}`
+  }
   const lift = 60 + Math.min(120, Math.abs(by - ay) * 0.2)
-  return `M${ax},${ay} C${ax + lift},${ay - lift} ${bx - lift},${by - lift} ${bx},${by}`
+  return `M${ax},${ay} C${ax + lift + offsetX},${ay - lift + offsetY} ${bx - lift + offsetX},${by - lift + offsetY} ${bx},${by}`
+}
+
+/** The point a dragged edge handle sits on: the anchor midpoint plus the bend. */
+export function edgeHandlePoint(a, b, bend) {
+  return {
+    x: (a.x + NODE_W + b.x) / 2 + (Number(bend && bend.x) || 0),
+    y: (a.y + NODE_H + b.y) / 2 + (Number(bend && bend.y) || 0),
+  }
 }
 
 export function defaultData(type) {
