@@ -2546,7 +2546,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       (event) => {
         if (panning || hscrollDragRef.current) return;
         const interaction = interactionRef.current;
-        if (interaction && interaction.type !== "node") return;
+        if (interaction && interaction.type !== "node" && interaction.type !== "marquee") return;
         if (event.target && event.target.closest && event.target.closest(".aimrule-hscroll")) return;
         if (!canvasScrollRef.current) return;
         edgePointerRef.current = { clientX: event.clientX, clientY: event.clientY };
@@ -2999,6 +2999,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const rect = stage.getBoundingClientRect();
         const startScreen = { x: event.clientX - rect.left, y: event.clientY - rect.top };
         const startWorld = toWorld(event.clientX, event.clientY);
+        const startView = { x: viewRef.current.x, y: viewRef.current.y };
         const additive = event.shiftKey;
         if (!additive) {
           setSelection([]);
@@ -3006,23 +3007,29 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         }
         setSelectedEdge(null);
         setSelecting(true);
-        interactionRef.current = { type: "marquee" };
         const baseSelection = additive ? selectionRef.current : [];
-        const onMove = (moveEvent) => {
-          const currentX = moveEvent.clientX - rect.left;
-          const currentY = moveEvent.clientY - rect.top;
+        let last = { clientX: event.clientX, clientY: event.clientY };
+        const compute = (clientX, clientY) => {
+          last = { clientX, clientY };
+          edgePointerRef.current = last;
+          const viewNow = viewRef.current;
+          const anchorX = startScreen.x + (viewNow.x - startView.x);
+          const anchorY = startScreen.y + (viewNow.y - startView.y);
+          const currentX = clientX - rect.left;
+          const currentY = clientY - rect.top;
           const box = {
-            x: Math.min(currentX, startScreen.x),
-            y: Math.min(currentY, startScreen.y),
-            w: Math.abs(currentX - startScreen.x),
-            h: Math.abs(currentY - startScreen.y)
+            x: Math.min(currentX, anchorX),
+            y: Math.min(currentY, anchorY),
+            w: Math.abs(currentX - anchorX),
+            h: Math.abs(currentY - anchorY)
           };
           setMarquee(box);
           if (box.w < 3 && box.h < 3) return;
           const current2 = docRef.current;
           if (!current2) return;
-          const a = { x: Math.min(startWorld.x, (moveEvent.clientX - rect.left - viewRef.current.x) / viewRef.current.k), y: Math.min(startWorld.y, (moveEvent.clientY - rect.top - viewRef.current.y) / viewRef.current.k) };
-          const b = { x: Math.max(startWorld.x, (moveEvent.clientX - rect.left - viewRef.current.x) / viewRef.current.k), y: Math.max(startWorld.y, (moveEvent.clientY - rect.top - viewRef.current.y) / viewRef.current.k) };
+          const world = { x: (currentX - viewNow.x) / viewNow.k, y: (currentY - viewNow.y) / viewNow.k };
+          const a = { x: Math.min(startWorld.x, world.x), y: Math.min(startWorld.y, world.y) };
+          const b = { x: Math.max(startWorld.x, world.x), y: Math.max(startWorld.y, world.y) };
           const hits = scopeNodes(current2, focusRef.current).filter((node) => {
             const position = posOf(node);
             return position.x < b.x && position.x + NODE_W > a.x && position.y < b.y && position.y + NODE_H > a.y;
@@ -3031,10 +3038,13 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = merged;
           setSelection(merged);
         };
+        interactionRef.current = { type: "marquee", tick: () => compute(last.clientX, last.clientY) };
+        const onMove = (moveEvent) => compute(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
           interactionRef.current = null;
           setSelecting(false);
           setMarquee(null);
+          stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
         };

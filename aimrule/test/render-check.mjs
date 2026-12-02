@@ -326,13 +326,20 @@ await React.act(async () => {
 })
 const drawerDuringDrag = Boolean(container.querySelector('.aimrule-inspector'))
 const selectedDuringDrag = container.querySelectorAll('.aimrule-node[data-selected="true"]').length
+const transformBeforeMarqueeScroll = container.querySelector('.aimrule-world').style.transform
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
+  await new Promise((resolve) => setTimeout(resolve, 120))
+})
+const transformAfterMarqueeScroll = container.querySelector('.aimrule-world').style.transform
+const marqueeScrolled = transformAfterMarqueeScroll !== transformBeforeMarqueeScroll
 await React.act(async () => {
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 const drawerAfterRelease = Boolean(container.querySelector('.aimrule-inspector'))
-const drawerDeferred = !drawerDuringDrag && selectedDuringDrag >= 2 && drawerAfterRelease
-console.log(`${drawerDeferred ? 'PASS' : 'FAIL'} multi-select keeps the drawer closed until mouse release`)
+const drawerDeferred = !drawerDuringDrag && selectedDuringDrag >= 2 && drawerAfterRelease && marqueeScrolled
+console.log(`${drawerDeferred ? 'PASS' : 'FAIL'} multi-select scrolls at the edge and keeps the drawer closed until release`)
 if (!drawerDeferred) failed += 1
 
 /* ------------------------------------------------------- sidebar tab API */
