@@ -269,10 +269,13 @@ export function nodeContextText(doc, ids) {
     const node = map.get(id)
     if (!node) continue
     const data = node.data || {}
-    const parts = [`[${node.type}] ${data.label || id}`]
+    const parts = [`[${node.type}] ${data.label || id}（${node.id}）`]
     if (data.condition) parts.push(`条件：${data.condition}`)
     if (data.action) parts.push(`动作：${data.action}`)
     if (data.expr) parts.push(`公式：${data.expr}`)
+    if (data.sourceRef) parts.push(`来源：${data.sourceRef}`)
+    if (data.file) parts.push(`位置：${data.file}${Number(data.line) > 0 ? `:${Number(data.line)}` : ''}`)
+    if (data.notes) parts.push(`备注：${data.notes}`)
     if (node.type === 'module') {
       const children = doc.nodes.filter((item) => item.parentId === node.id)
       if (children.length > 0) parts.push(`包含 ${children.length} 个子节点：${children.map((item) => (item.data && item.data.label) || item.id).join('、')}`)

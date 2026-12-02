@@ -27,6 +27,43 @@ async function request(path, options) {
   return data
 }
 
+/* --------------------------------------------------- main-chat context */
+
+const contextFlowLine = (doc, flowId, project) => {
+  const name = (doc && doc.project && doc.project.name) || '未命名流程图'
+  const binding = []
+  if (flowId) binding.push(`flow=${flowId}`)
+  if (project) binding.push(`工作区 ${project}`)
+  return `画布：${name}${binding.length ? `（${binding.join('，')}）` : ''}`
+}
+
+/** A compact block that tells the Harness chat which canvas is on screen. */
+export function canvasContextText(doc, options = {}) {
+  if (!doc) return ''
+  const selectedIds = Array.isArray(options.selection) ? options.selection : []
+  const selected = (doc.nodes || []).filter((node) => selectedIds.includes(node.id))
+  return [
+    `【AimRule 画布】${contextFlowLine(doc, options.flowId, options.project)}`,
+    `规模：${doc.nodes.length} 节点、${doc.edges.length} 连线、${doc.nodes.filter((node) => node.type === 'module').length} 模块。`,
+    selected.length > 0
+      ? `当前选中节点：${selected.map((node) => `${node.id}（${(node.data && node.data.label) || node.id}）`).join('、')}`
+      : '',
+    '请基于这张画布回答或修改。',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** A compact block for the selected nodes, with their source and code location. */
+export function nodeContextBlock(doc, ids, options = {}) {
+  if (!doc) return ''
+  const text = nodeContextText(doc, Array.isArray(ids) ? ids : [])
+  if (!text) return ''
+  return [`【AimRule 节点】${contextFlowLine(doc, options.flowId, options.project)}`, text, '请结合这些节点回答或修改。']
+    .filter(Boolean)
+    .join('\n')
+}
+
 /* ------------------------------------------------- workspace file tree */
 
 /** One context per injected React instance; created lazily inside the plugin factory. */
@@ -1265,43 +1302,59 @@ export default function AimRulePage(props) {
   }, [notify, props])
 
 
-  const copyCanvasContext = useCallback(async () => {
+  const insertCanvasContext = useCallback(async () => {
     const current = docRef.current
     if (!current) return
-    const selected = current.nodes.filter((node) => selectionRef.current.includes(node.id))
-    const parts = [
-      `【AimRule 画布】${current.project.name || '未命名流程图'}${flowId ? `（flow=${flowId}）` : ''}${project ? `，工作区 ${project}` : ''}`,
-      `规模：${current.nodes.length} 节点、${current.edges.length} 连线、${current.nodes.filter((node) => node.type === 'module').length} 模块。`,
-      selected.length > 0 ? `当前选中节点：${selected.map((node) => `${node.id}（${(node.data && node.data.label) || node.id}）`).join('、')}` : '',
-      `请使用 aimrule_* 工具读取或更新这张画布${flowId ? `，调用时把 flow 设为 ${flowId}` : ''}。`,
-    ].filter(Boolean)
+    const text = canvasContextText(current, { flowId, project, selection: selectionRef.current })
+    if (!text) return
+    if (typeof props.insertToConversation === 'function') {
+      try {
+        const mode = props.insertToConversation(text)
+        notify(mode === 'appended' ? '已追加画布上下文到主对话输入框' : '已插入画布上下文到主对话输入框')
+        setMoreMenu(false)
+        return
+      } catch (caught) {
+        notify(caught.message || '插入主对话失败，已复制到剪贴板', 'error')
+      }
+    }
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('剪贴板不可用')
-      await navigator.clipboard.writeText(parts.join('\n'))
-      notify('已复制画布上下文，可粘贴到主对话')
+      await navigator.clipboard.writeText(text)
+      notify('主对话输入框不可用，已复制画布上下文')
     } catch (caught) {
       notify(caught.message || '复制画布上下文失败', 'error')
     }
     setMoreMenu(false)
-  }, [flowId, notify, project])
+  }, [flowId, notify, project, props])
 
-  const copyNodeContext = useCallback(
+  const insertNodeContext = useCallback(
     async (ids) => {
       const current = docRef.current
       if (!current) return
-      const text = nodeContextText(current, Array.isArray(ids) ? ids : [])
+      const text = nodeContextBlock(current, Array.isArray(ids) ? ids : [], { flowId, project })
       if (!text) return
+      if (typeof props.insertToConversation === 'function') {
+        try {
+          const mode = props.insertToConversation(text)
+          notify(mode === 'appended' ? '已追加节点上下文到主对话输入框' : '已插入节点上下文到主对话输入框')
+          setNodeMenu(null)
+          setCanvasMenu(null)
+          return
+        } catch (caught) {
+          notify(caught.message || '插入主对话失败，已复制到剪贴板', 'error')
+        }
+      }
       try {
         if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('剪贴板不可用')
         await navigator.clipboard.writeText(text)
-        notify('已复制节点上下文，可粘贴到主对话')
+        notify('主对话输入框不可用，已复制节点上下文')
       } catch (caught) {
         notify(caught.message || '复制节点上下文失败', 'error')
       }
       setNodeMenu(null)
       setCanvasMenu(null)
     },
-    [notify],
+    [flowId, notify, project, props],
   )
 
   useEffect(() => {
@@ -2688,8 +2741,8 @@ export default function AimRulePage(props) {
                 { className: 'aimrule-flow-menu aimrule-more-menu' },
                 h(
                   'button',
-                  { className: 'aimrule-flow-option', onClick: copyCanvasContext },
-                  '复制画布上下文',
+                  { className: 'aimrule-flow-option', onClick: insertCanvasContext },
+                  '插入画布上下文',
                 ),
                 h(
                   'button',
@@ -2958,10 +3011,10 @@ export default function AimRulePage(props) {
                 'button',
                 {
                   className: 'aimrule-add-item',
-                  onClick: () => copyNodeContext(nodeMenu.ids),
+                  onClick: () => insertNodeContext(nodeMenu.ids),
                 },
                 h('span', { className: 'aimrule-menu-glyph' }, '◌'),
-                '复制节点上下文',
+                '插入主对话',
               ),
               h(
                 'button',
@@ -3992,6 +4045,64 @@ export function openFilesInSidebar(client) {
   sidebar.openTab('files')
 }
 
+/**
+ * Put text into the Session's Harness composer without sending it. The quote
+ * insertion keeps an existing draft and its reference chips; when that is not
+ * available the draft is replaced or appended and focused.
+ * @returns `'inserted' | 'appended' | 'replaced'`.
+ */
+export function insertIntoMainComposer(client, sessionId, text) {
+  const body = String(text || '').trim()
+  if (!body) throw new Error('没有可插入的内容')
+  const sessions = client && typeof client.get === 'function' ? client.get('sessions') : null
+  const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined
+  if (!scope) throw new Error('当前会话不可用')
+  const conversation = client && typeof client.get === 'function' ? client.get('conversation') : null
+  if (!conversation || !conversation.input || typeof conversation.input.for !== 'function') throw new Error('主对话输入框不可用')
+  let input
+  try {
+    input = conversation.input.for(scope)
+  } catch {
+    throw new Error('主对话输入框不可用')
+  }
+  let inserted = false
+  try {
+    inserted = input.insertQuote(body) === true
+  } catch {
+    inserted = false
+  }
+  if (inserted) {
+    try {
+      input.focus()
+    } catch {
+      /* focus is best effort */
+    }
+    return 'inserted'
+  }
+  let draft = ''
+  try {
+    const snapshot = input.state && typeof input.state.get === 'function' ? input.state.get() : null
+    if (snapshot && typeof snapshot.phase === 'string' && snapshot.phase !== 'plain') {
+      throw new Error('主对话正在发送，请稍后再插入')
+    }
+    draft = snapshot && typeof snapshot.draft === 'string' ? snapshot.draft : ''
+  } catch (caught) {
+    if (caught && caught.message === '主对话正在发送，请稍后再插入') throw caught
+    draft = ''
+  }
+  try {
+    input.setDraft(draft.trim() ? `${draft.trimEnd()}\n\n${body}` : body)
+  } catch {
+    throw new Error('主对话输入框不可写')
+  }
+  try {
+    input.focus()
+  } catch {
+    /* focus is best effort */
+  }
+  return draft.trim() ? 'appended' : 'replaced'
+}
+
 /** The tab body: resolve the Session workspace and wire the page to Harness services. */
 export function AimRuleTabBody(props) {
   const info = props && typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
@@ -4015,6 +4126,7 @@ export function AimRuleTabBody(props) {
     tabVisible: tab ? tab.visible : true,
     openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
     openFileTree: () => openFilesInSidebar(client),
+    insertToConversation: (text) => insertIntoMainComposer(client, sessionId, text),
   })
 }
 

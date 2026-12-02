@@ -63,8 +63,8 @@ The tab is **bound to the current session's workspace**; the workspace is a
 locked label, not a selector. **切换** changes canvases in that workspace, and the
 clock button opens **canvas history**. The tab is **canvas-only** — it has no
 private chat input. Describe changes in the Harness main conversation; the
-**⋯** menu copies a canvas context block (name, flow id, workspace, selection)
-that can be pasted there, and the Agent reads or updates the canvas with tools.
+**⋯** menu inserts a canvas context block (name, flow id, workspace, selection)
+straight into the main composer, and the Agent reads or updates the canvas with tools.
 
 ### Install
 
@@ -81,9 +81,10 @@ page after installation; no configuration is required.
 1. Open the right Sidebar guide and pick **业务规则流程图** (or use **更多工具**).
 2. The workspace is fixed to the current session. Use **切换** to choose/create a
    canvas, or the clock button for **画布历史**.
-3. Describe changes in the Harness main conversation. Optionally copy the canvas
-   context from the tab's **⋯** menu (name, flow id, workspace, selection) and
-   paste it there; the Agent uses `aimrule_*` tools.
+3. Describe changes in the Harness main conversation. Use the tab's **⋯** menu to
+   insert the canvas context (name, flow id, workspace, selection) into the
+   composer, or a node's right-click **插入主对话**; then type the request. The
+   Agent uses `aimrule_*` tools.
 4. Refine the canvas; click a node's `§ file:line` to open the source and show
    it in the workspace navigator; run **测试** (Tests); open **导出** (Export).
 
@@ -168,8 +169,8 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 
 页签**绑定当前会话的工作区**，工作区是锁定标签，不是下拉选择器；**切换** 换的是
 同一工作区里的画布，时钟按钮打开**画布历史**。页签**只有画布，没有聊天输入框**：所有
-请求都在 Harness 主对话里发起；**⋯** 菜单可复制画布上下文（名称、flow id、工作区、
-选中节点）粘贴过去，Agent 通过 `aimrule_*` 工具读写画布。
+请求都在 Harness 主对话里发起；**⋯** 菜单可把画布上下文（名称、flow id、工作区、
+选中节点）直接插入主对话输入框，Agent 通过 `aimrule_*` 工具读写画布。
 
 ### 安装
 
@@ -184,8 +185,9 @@ npm install @aimrule/dsh-plugin-flow
 
 1. 打开右侧栏引导页，选 **业务规则流程图**（卡片较多时从 **更多工具** 进入）。
 2. 工作区已锁定为当前会话；用 **切换** 选/建画布，或点时钟按钮打开**画布历史**。
-3. 在 Harness 主对话里描述要求；可以从页签 **⋯** 菜单复制画布上下文（名称、flow
-   id、工作区、选中节点）再粘贴过去，Agent 会用 `aimrule_*` 工具读写画布。
+3. 在 Harness 主对话里描述要求；用页签 **⋯** 菜单把画布上下文（名称、flow id、
+   工作区、选中节点）插入主对话输入框，或在节点右键选 **插入主对话**，再输入要求。
+   Agent 会用 `aimrule_*` 工具读写画布。
 4. 调整画布；点节点的 `§ 文件:行` 打开源码；点 **测试** 跑用例，点 **导出** 拿
    工程产物。
 

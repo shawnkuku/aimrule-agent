@@ -62,8 +62,8 @@ The tab is **bound to the current session's workspace**; the workspace is a
 locked label, not a selector. The **切换** menu changes canvases inside that
 workspace, and the clock button opens canvas history. The tab is **canvas-only**
 — it has no private chat input. Describe changes in the Harness main
-conversation; the **⋯** menu copies a canvas context block (name, flow id,
-workspace, selection) that can be pasted there, and the Agent reads or updates
+conversation; the **⋯** menu inserts a canvas context block (name, flow id,
+workspace, selection) straight into the composer, and the Agent reads or updates
 this canvas through the `aimrule_*` tools.
 
 ### Install
@@ -85,11 +85,11 @@ legacy Office import.
    **更多工具** menu if the guide is crowded. A tab opens beside the conversation.
 2. **Pick a canvas** — the workspace is fixed to the current session. Use
    **切换** to choose/create a canvas, or the clock button for **画布历史**.
-3. **Describe in the main chat** — type in the Harness conversation, optionally
-   after copying the canvas context from the tab's **⋯** menu (name, flow id,
-   workspace, selection). Ask for a new flow, a branch change, or a code-driven
-   extraction; the Agent uses `aimrule_generate`, `aimrule_parse_code`, or
-   `aimrule_canvas`.
+3. **Describe in the main chat** — insert the canvas context from the tab's
+   **⋯** menu (name, flow id, workspace, selection), or a node's **插入主对话**,
+   then type the request in the Harness conversation. Ask for a new flow, a
+   branch change, or a code-driven extraction; the Agent uses
+   `aimrule_generate`, `aimrule_parse_code`, or `aimrule_canvas`.
 4. **Refine** — drag nodes, connect handles, double-click a module to enter it;
    the right inspector edits the selected node. On a narrow tab the inspector
    becomes a drawer over the canvas.
@@ -106,7 +106,7 @@ legacy Office import.
   to zoom.
 - Drag a node to move; drag its right handle to connect; double-click a module to
   enter it.
-- Right-click a node for copy, ask-in-main-chat, merge, or delete; right-click
+- Right-click a node for copy, insert-into-main-chat, merge, or delete; right-click
   blank space to create/copy/paste.
 - Arrow keys nudge selected nodes (Shift = 10px); ⌘Z / ⇧⌘Z undo/redo; Esc closes
   an overlay or goes up one module level.
@@ -220,8 +220,8 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 
 页签**绑定当前会话的工作区**，工作区是锁定标签，不是下拉选择器；**切换** 换的是
 同一工作区里的画布，时钟按钮打开**画布历史**。页签**只有画布，没有聊天输入框**：所有
-请求都在 Harness 主对话里发起；**⋯** 菜单可复制画布上下文（名称、flow id、工作区、
-选中节点）粘贴过去，Agent 通过 `aimrule_*` 工具读写这张画布。
+请求都在 Harness 主对话里发起；**⋯** 菜单可把画布上下文（名称、flow id、工作区、
+选中节点）直接插入主对话输入框，Agent 通过 `aimrule_*` 工具读写这张画布。
 
 ### 安装
 
@@ -241,9 +241,10 @@ PDF / 旧版 Office 时需要。
    进入。页签会开在对话右侧。
 2. **选画布**：工作区已锁定为当前会话；用 **切换** 选/建画布，或点时钟按钮打开
    **画布历史**。
-3. **在主对话里描述**：直接在 Harness 主对话输入；也可以先从页签 **⋯** 菜单复制
-   画布上下文（名称、flow id、工作区、选中节点）再粘贴。Agent 会用
-   `aimrule_generate`、`aimrule_parse_code`、`aimrule_canvas` 等工具更新画布。
+3. **在主对话里描述**：直接在 Harness 主对话输入；也可以用页签 **⋯** 菜单把画布
+   上下文（名称、flow id、工作区、选中节点）插入输入框，或在节点右键选
+   **插入主对话**。Agent 会用 `aimrule_generate`、`aimrule_parse_code`、
+   `aimrule_canvas` 等工具更新画布。
 4. **调整**：拖节点、拉连线、双击模块进入；右侧检查器编辑选中节点。页签较窄时，
    检查器会变成覆盖在画布右侧的抽屉。
 5. **溯源**：引用了源码的节点会显示 `§ 文件:行`。点它会在记录的行号打开工作区文件，
@@ -256,7 +257,7 @@ PDF / 旧版 Office 时需要。
 
 - 空白处拖拽框选；手形按钮或按住 Space 平移；⌘/Ctrl + 滚轮缩放。
 - 拖节点移动；拖右侧端点连线；双击模块进入内部。
-- 右键节点：复制、添加到对话框、合并模块、删除；右键空白：新建/复制/粘贴。
+- 右键节点：复制、插入主对话、合并模块、删除；右键空白：新建/复制/粘贴。
 - 方向键微调（Shift = 10px）；⌘Z / ⇧⌘Z 撤销重做；Esc 关闭浮层或返回上一层模块。
 
 ### 画布历史与模块

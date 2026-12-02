@@ -204,6 +204,7 @@ const useWorkspaces = (selector) =>
     ],
   })
 const openedSources = []
+const insertedContexts = []
 let fileTreeOpened = 0
 await React.act(async () => {
   root.render(
@@ -215,6 +216,10 @@ await React.act(async () => {
       openSource: (location) => openedSources.push(location),
       openFileTree: () => {
         fileTreeOpened += 1
+      },
+      insertToConversation: (text) => {
+        insertedContexts.push(text)
+        return 'inserted'
       },
     }),
   )
@@ -358,6 +363,59 @@ tabApi.openFilesInSidebar(sidebarClient)
 console.log(`${openedKinds[0] === 'files' ? 'PASS' : 'FAIL'} the files-page entry opens the workspace navigator`)
 if (openedKinds[0] !== 'files') failed += 1
 
+let composerMode = 'insert'
+const composerInput = {
+  text: '',
+  draft: '',
+  focused: false,
+  insertQuote(text) {
+    this.text = text
+    return composerMode === 'insert'
+  },
+  setDraft(text) {
+    this.draft = text
+  },
+  focus() {
+    this.focused = true
+  },
+  state: {
+    get() {
+      return { draft: composerMode === 'append' ? 'existing instruction' : '' }
+    },
+  },
+}
+const composerClient = {
+  get(service) {
+    if (service === 'sessions') {
+      return {
+        scope: () => ({ session: 'sess-1' }),
+      }
+    }
+    if (service === 'conversation') {
+      return {
+        input: {
+          for: () => composerInput,
+        },
+      }
+    }
+    return undefined
+  },
+}
+const insertMode = tabApi.insertIntoMainComposer(composerClient, 'sess-1', '【AimRule 节点】n2')
+const firstComposerText = composerInput.text
+composerMode = 'append'
+const appendMode = tabApi.insertIntoMainComposer(composerClient, 'sess-1', '第二条上下文')
+const composerInserted =
+  insertMode === 'inserted' &&
+  firstComposerText === '【AimRule 节点】n2' &&
+  appendMode === 'appended' &&
+  composerInput.draft.includes('existing instruction') &&
+  composerInput.draft.includes('第二条上下文') &&
+  composerInput.focused
+console.log(`${composerInserted ? 'PASS' : 'FAIL'} composer insertion quotes, appends, and focuses the main input`)
+if (!composerInserted) failed += 1
+
+
 /* ------------------------------------------------------- node sources */
 
 const nodeSource = container.querySelector('[data-node-id="n2"] .aimrule-node-src-link')
@@ -498,23 +556,23 @@ await React.act(async () => {
 const nodeMenu = container.querySelector('.aimrule-node-menu')
 const noInspector = !container.querySelector('.aimrule-inspector')
 const menuText = nodeMenu ? nodeMenu.textContent || '' : ''
-const hasMenuItems = ['复制', '复制节点上下文', '合并模块'].every((label) => menuText.includes(label))
+const hasMenuItems = ['复制', '插入主对话', '合并模块'].every((label) => menuText.includes(label))
 const mergeDisabled = Boolean(nodeMenu && [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('合并模块') || button.disabled))
-const clipboard = { text: '' }
-Object.defineProperty(globalThis, 'navigator', {
-  configurable: true,
-  value: { clipboard: { writeText: async (text) => { clipboard.text = text } } },
-})
 await React.act(async () => {
-  const copy = nodeMenu ? [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('复制节点上下文')) : null
-  if (copy) copy.click()
+  const add = nodeMenu ? [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('插入主对话')) : null
+  if (add) add.click()
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
-const contextCopied = clipboard.text.includes('是否命中例外') && !container.querySelector('.aimrule-node-menu')
-console.log(`${nodeMenu && noInspector && hasMenuItems ? 'PASS' : 'FAIL'} node right-click shows copy/context/merge without node details`)
+const nodeContext = insertedContexts[0] || ''
+const contextInserted =
+  nodeContext.includes('是否命中例外') &&
+  nodeContext.includes('位置：') &&
+  nodeContext.includes('flow=flow-1') &&
+  !container.querySelector('.aimrule-node-menu')
+console.log(`${nodeMenu && noInspector && hasMenuItems ? 'PASS' : 'FAIL'} node right-click shows copy/insert/merge without node details`)
 if (!(nodeMenu && noInspector && hasMenuItems)) failed += 1
-console.log(`${contextCopied ? 'PASS' : 'FAIL'} node context can be copied for the main conversation`)
-if (!contextCopied) failed += 1
+console.log(`${contextInserted ? 'PASS' : 'FAIL'} node context is inserted straight into the main composer`)
+if (!contextInserted) failed += 1
 
 
 await React.act(async () => {
@@ -522,13 +580,15 @@ await React.act(async () => {
 })
 const moreMenu = container.querySelector('.aimrule-more-menu')
 await React.act(async () => {
-  const copy = moreMenu ? [...moreMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('复制画布上下文')) : null
-  if (copy) copy.click()
+  const add = moreMenu ? [...moreMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('插入画布上下文')) : null
+  if (add) add.click()
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
-const canvasContextCopied = clipboard.text.includes('flow=flow-1') && clipboard.text.includes('审批规则')
-console.log(`${canvasContextCopied ? 'PASS' : 'FAIL'} the canvas menu copies flow context for the main conversation`)
-if (!canvasContextCopied) failed += 1
+const canvasContext = insertedContexts[1] || ''
+const canvasContextInserted =
+  canvasContext.includes('flow=flow-1') && canvasContext.includes('审批规则') && canvasContext.includes('规模：')
+console.log(`${canvasContextInserted ? 'PASS' : 'FAIL'} the canvas menu inserts flow context into the main composer`)
+if (!canvasContextInserted) failed += 1
 
 await React.act(async () => {
   stage.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 0, clientY: 0 }))

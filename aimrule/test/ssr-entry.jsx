@@ -5,6 +5,7 @@ import AimRulePage, {
   AIMRULE_TAB_KIND,
   aimruleTabDefinition,
   createPlugin,
+  insertIntoMainComposer,
   openFilesInSidebar,
   openSourceInSidebar,
 } from '../src/app.jsx'
@@ -25,6 +26,7 @@ export function mountTab(React, ReactDOM) {
     AIMRULE_TAB_KIND,
     aimruleTabDefinition,
     createPlugin,
+    insertIntoMainComposer,
     openFilesInSidebar,
     openSourceInSidebar,
   }

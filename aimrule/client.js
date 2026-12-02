@@ -265,10 +265,13 @@
       const node = map.get(id);
       if (!node) continue;
       const data = node.data || {};
-      const parts = [`[${node.type}] ${data.label || id}`];
+      const parts = [`[${node.type}] ${data.label || id}\uFF08${node.id}\uFF09`];
       if (data.condition) parts.push(`\u6761\u4EF6\uFF1A${data.condition}`);
       if (data.action) parts.push(`\u52A8\u4F5C\uFF1A${data.action}`);
       if (data.expr) parts.push(`\u516C\u5F0F\uFF1A${data.expr}`);
+      if (data.sourceRef) parts.push(`\u6765\u6E90\uFF1A${data.sourceRef}`);
+      if (data.file) parts.push(`\u4F4D\u7F6E\uFF1A${data.file}${Number(data.line) > 0 ? `:${Number(data.line)}` : ""}`);
+      if (data.notes) parts.push(`\u5907\u6CE8\uFF1A${data.notes}`);
       if (node.type === "module") {
         const children = doc.nodes.filter((item) => item.parentId === node.id);
         if (children.length > 0) parts.push(`\u5305\u542B ${children.length} \u4E2A\u5B50\u8282\u70B9\uFF1A${children.map((item) => item.data && item.data.label || item.id).join("\u3001")}`);
@@ -1881,6 +1884,30 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     }
     return data;
   }
+  var contextFlowLine = (doc, flowId, project) => {
+    const name = doc && doc.project && doc.project.name || "\u672A\u547D\u540D\u6D41\u7A0B\u56FE";
+    const binding = [];
+    if (flowId) binding.push(`flow=${flowId}`);
+    if (project) binding.push(`\u5DE5\u4F5C\u533A ${project}`);
+    return `\u753B\u5E03\uFF1A${name}${binding.length ? `\uFF08${binding.join("\uFF0C")}\uFF09` : ""}`;
+  };
+  function canvasContextText(doc, options = {}) {
+    if (!doc) return "";
+    const selectedIds = Array.isArray(options.selection) ? options.selection : [];
+    const selected = (doc.nodes || []).filter((node) => selectedIds.includes(node.id));
+    return [
+      `\u3010AimRule \u753B\u5E03\u3011${contextFlowLine(doc, options.flowId, options.project)}`,
+      `\u89C4\u6A21\uFF1A${doc.nodes.length} \u8282\u70B9\u3001${doc.edges.length} \u8FDE\u7EBF\u3001${doc.nodes.filter((node) => node.type === "module").length} \u6A21\u5757\u3002`,
+      selected.length > 0 ? `\u5F53\u524D\u9009\u4E2D\u8282\u70B9\uFF1A${selected.map((node) => `${node.id}\uFF08${node.data && node.data.label || node.id}\uFF09`).join("\u3001")}` : "",
+      "\u8BF7\u57FA\u4E8E\u8FD9\u5F20\u753B\u5E03\u56DE\u7B54\u6216\u4FEE\u6539\u3002"
+    ].filter(Boolean).join("\n");
+  }
+  function nodeContextBlock(doc, ids, options = {}) {
+    if (!doc) return "";
+    const text = nodeContextText(doc, Array.isArray(ids) ? ids : []);
+    if (!text) return "";
+    return [`\u3010AimRule \u8282\u70B9\u3011${contextFlowLine(doc, options.flowId, options.project)}`, text, "\u8BF7\u7ED3\u5408\u8FD9\u4E9B\u8282\u70B9\u56DE\u7B54\u6216\u4FEE\u6539\u3002"].filter(Boolean).join("\n");
+  }
   var workspaceTreeContext = null;
   function getWorkspaceTreeContext() {
     if (workspaceTreeContext === null) workspaceTreeContext = createContext(null);
@@ -2983,42 +3010,58 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u6811\u5931\u8D25", "error");
       }
     }, [notify, props]);
-    const copyCanvasContext = useCallback(async () => {
+    const insertCanvasContext = useCallback(async () => {
       const current2 = docRef.current;
       if (!current2) return;
-      const selected = current2.nodes.filter((node) => selectionRef.current.includes(node.id));
-      const parts = [
-        `\u3010AimRule \u753B\u5E03\u3011${current2.project.name || "\u672A\u547D\u540D\u6D41\u7A0B\u56FE"}${flowId ? `\uFF08flow=${flowId}\uFF09` : ""}${project ? `\uFF0C\u5DE5\u4F5C\u533A ${project}` : ""}`,
-        `\u89C4\u6A21\uFF1A${current2.nodes.length} \u8282\u70B9\u3001${current2.edges.length} \u8FDE\u7EBF\u3001${current2.nodes.filter((node) => node.type === "module").length} \u6A21\u5757\u3002`,
-        selected.length > 0 ? `\u5F53\u524D\u9009\u4E2D\u8282\u70B9\uFF1A${selected.map((node) => `${node.id}\uFF08${node.data && node.data.label || node.id}\uFF09`).join("\u3001")}` : "",
-        `\u8BF7\u4F7F\u7528 aimrule_* \u5DE5\u5177\u8BFB\u53D6\u6216\u66F4\u65B0\u8FD9\u5F20\u753B\u5E03${flowId ? `\uFF0C\u8C03\u7528\u65F6\u628A flow \u8BBE\u4E3A ${flowId}` : ""}\u3002`
-      ].filter(Boolean);
+      const text = canvasContextText(current2, { flowId, project, selection: selectionRef.current });
+      if (!text) return;
+      if (typeof props.insertToConversation === "function") {
+        try {
+          const mode2 = props.insertToConversation(text);
+          notify(mode2 === "appended" ? "\u5DF2\u8FFD\u52A0\u753B\u5E03\u4E0A\u4E0B\u6587\u5230\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846" : "\u5DF2\u63D2\u5165\u753B\u5E03\u4E0A\u4E0B\u6587\u5230\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846");
+          setMoreMenu(false);
+          return;
+        } catch (caught) {
+          notify(caught.message || "\u63D2\u5165\u4E3B\u5BF9\u8BDD\u5931\u8D25\uFF0C\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F", "error");
+        }
+      }
       try {
         if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") throw new Error("\u526A\u8D34\u677F\u4E0D\u53EF\u7528");
-        await navigator.clipboard.writeText(parts.join("\n"));
-        notify("\u5DF2\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587\uFF0C\u53EF\u7C98\u8D34\u5230\u4E3B\u5BF9\u8BDD");
+        await navigator.clipboard.writeText(text);
+        notify("\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846\u4E0D\u53EF\u7528\uFF0C\u5DF2\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587");
       } catch (caught) {
         notify(caught.message || "\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587\u5931\u8D25", "error");
       }
       setMoreMenu(false);
-    }, [flowId, notify, project]);
-    const copyNodeContext = useCallback(
+    }, [flowId, notify, project, props]);
+    const insertNodeContext = useCallback(
       async (ids) => {
         const current2 = docRef.current;
         if (!current2) return;
-        const text = nodeContextText(current2, Array.isArray(ids) ? ids : []);
+        const text = nodeContextBlock(current2, Array.isArray(ids) ? ids : [], { flowId, project });
         if (!text) return;
+        if (typeof props.insertToConversation === "function") {
+          try {
+            const mode2 = props.insertToConversation(text);
+            notify(mode2 === "appended" ? "\u5DF2\u8FFD\u52A0\u8282\u70B9\u4E0A\u4E0B\u6587\u5230\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846" : "\u5DF2\u63D2\u5165\u8282\u70B9\u4E0A\u4E0B\u6587\u5230\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846");
+            setNodeMenu(null);
+            setCanvasMenu(null);
+            return;
+          } catch (caught) {
+            notify(caught.message || "\u63D2\u5165\u4E3B\u5BF9\u8BDD\u5931\u8D25\uFF0C\u5DF2\u590D\u5236\u5230\u526A\u8D34\u677F", "error");
+          }
+        }
         try {
           if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") throw new Error("\u526A\u8D34\u677F\u4E0D\u53EF\u7528");
           await navigator.clipboard.writeText(text);
-          notify("\u5DF2\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587\uFF0C\u53EF\u7C98\u8D34\u5230\u4E3B\u5BF9\u8BDD");
+          notify("\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846\u4E0D\u53EF\u7528\uFF0C\u5DF2\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587");
         } catch (caught) {
           notify(caught.message || "\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587\u5931\u8D25", "error");
         }
         setNodeMenu(null);
         setCanvasMenu(null);
       },
-      [notify]
+      [flowId, notify, project, props]
     );
     useEffect(() => {
       setSourcePicker(false);
@@ -4296,8 +4339,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               { className: "aimrule-flow-menu aimrule-more-menu" },
               h(
                 "button",
-                { className: "aimrule-flow-option", onClick: copyCanvasContext },
-                "\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587"
+                { className: "aimrule-flow-option", onClick: insertCanvasContext },
+                "\u63D2\u5165\u753B\u5E03\u4E0A\u4E0B\u6587"
               ),
               h(
                 "button",
@@ -4555,10 +4598,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               "button",
               {
                 className: "aimrule-add-item",
-                onClick: () => copyNodeContext(nodeMenu.ids)
+                onClick: () => insertNodeContext(nodeMenu.ids)
               },
               h("span", { className: "aimrule-menu-glyph" }, "\u25CC"),
-              "\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587"
+              "\u63D2\u5165\u4E3B\u5BF9\u8BDD"
             ),
             h(
               "button",
@@ -5518,6 +5561,57 @@ ${content}`).join("");
     if (!sidebar || typeof sidebar.openTab !== "function") throw new Error("Harness \u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E0D\u53EF\u7528");
     sidebar.openTab("files");
   }
+  function insertIntoMainComposer(client, sessionId, text) {
+    const body = String(text || "").trim();
+    if (!body) throw new Error("\u6CA1\u6709\u53EF\u63D2\u5165\u7684\u5185\u5BB9");
+    const sessions = client && typeof client.get === "function" ? client.get("sessions") : null;
+    const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
+    if (!scope) throw new Error("\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528");
+    const conversation = client && typeof client.get === "function" ? client.get("conversation") : null;
+    if (!conversation || !conversation.input || typeof conversation.input.for !== "function") throw new Error("\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846\u4E0D\u53EF\u7528");
+    let input;
+    try {
+      input = conversation.input.for(scope);
+    } catch {
+      throw new Error("\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846\u4E0D\u53EF\u7528");
+    }
+    let inserted = false;
+    try {
+      inserted = input.insertQuote(body) === true;
+    } catch {
+      inserted = false;
+    }
+    if (inserted) {
+      try {
+        input.focus();
+      } catch {
+      }
+      return "inserted";
+    }
+    let draft = "";
+    try {
+      const snapshot = input.state && typeof input.state.get === "function" ? input.state.get() : null;
+      if (snapshot && typeof snapshot.phase === "string" && snapshot.phase !== "plain") {
+        throw new Error("\u4E3B\u5BF9\u8BDD\u6B63\u5728\u53D1\u9001\uFF0C\u8BF7\u7A0D\u540E\u518D\u63D2\u5165");
+      }
+      draft = snapshot && typeof snapshot.draft === "string" ? snapshot.draft : "";
+    } catch (caught) {
+      if (caught && caught.message === "\u4E3B\u5BF9\u8BDD\u6B63\u5728\u53D1\u9001\uFF0C\u8BF7\u7A0D\u540E\u518D\u63D2\u5165") throw caught;
+      draft = "";
+    }
+    try {
+      input.setDraft(draft.trim() ? `${draft.trimEnd()}
+
+${body}` : body);
+    } catch {
+      throw new Error("\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846\u4E0D\u53EF\u5199");
+    }
+    try {
+      input.focus();
+    } catch {
+    }
+    return draft.trim() ? "appended" : "replaced";
+  }
   function AimRuleTabBody(props) {
     const info = props && typeof props.useTabInfo === "function" ? props.useTabInfo() : null;
     const sessionId = props && typeof props.sessionId === "string" ? props.sessionId : "";
@@ -5536,7 +5630,8 @@ ${content}`).join("");
       lockedProjectLabel: cwd ? baseName(cwd) : "",
       tabVisible: tab ? tab.visible : true,
       openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
-      openFileTree: () => openFilesInSidebar(client)
+      openFileTree: () => openFilesInSidebar(client),
+      insertToConversation: (text) => insertIntoMainComposer(client, sessionId, text)
     });
   }
   function createPlugin() {
