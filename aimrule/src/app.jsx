@@ -1314,7 +1314,12 @@ export default function AimRulePage(props) {
         moved = true
         const live = docRef.current
         if (!live) return
-        const bend = { x: Math.round((base.x + dx) * 10) / 10, y: Math.round((base.y + dy) * 10) / 10 }
+        // Both cubic control points move by the bend; the t=0.5 handle
+        // moves by 0.75 of it, so divide to keep the handle under the pointer.
+        const bend = {
+          x: Math.round((base.x + dx / 0.75) * 10) / 10,
+          y: Math.round((base.y + dy / 0.75) * 10) / 10,
+        }
         applyDoc(
           { ...live, edges: live.edges.map((item) => (item.id === edge.id ? { ...item, bend } : item)) },
           { history: false },

@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { lineAt, locateNodeSources, normalizeSourcePath, resolveQuoteLine } from '../host/source-locate.js'
-import { applySourceLocations, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
+import { applySourceLocations, edgeHandlePoint, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
 
 assert.equal(lineAt('a\nb\nc', 4), 3)
 assert.equal(normalizeSourcePath('./src\\a.ts'), 'src/a.ts')
@@ -67,3 +67,6 @@ assert.equal(duplicate.line, 3)
 const missing = resolveQuoteLine('a\nb\nc\n', 'not in file', 2)
 assert.deepEqual(missing, { line: 2, endLine: 2, matched: false })
 console.log('PASS quotes re-anchor a shifted line and fall back to the stored line')
+const loopHandle = edgeHandlePoint({ x: 100, y: 100 }, { x: 0, y: 300 })
+assert.deepEqual(loopHandle, { x: 170, y: 169 })
+console.log('PASS loop-back edge labels sit on the drawn curve')

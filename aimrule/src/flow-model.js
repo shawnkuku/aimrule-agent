@@ -200,7 +200,8 @@ export function pathOf(doc, id) {
   return result
 }
 
-export function edgePath(a, b, bend) {
+/** Cubic control points for one edge, including its optional bend offset. */
+export function edgeCurve(a, b, bend) {
   const ax = a.x + NODE_W
   const ay = a.y + NODE_H / 2
   const bx = b.x
@@ -210,17 +211,41 @@ export function edgePath(a, b, bend) {
   const distance = Math.abs(bx - ax)
   const curve = Math.max(48, Math.min(180, distance * 0.5))
   if (bx >= ax) {
-    return `M${ax},${ay} C${ax + curve + offsetX},${ay + offsetY} ${bx - curve + offsetX},${by + offsetY} ${bx},${by}`
+    return {
+      ax,
+      ay,
+      c1x: ax + curve + offsetX,
+      c1y: ay + offsetY,
+      c2x: bx - curve + offsetX,
+      c2y: by + offsetY,
+      bx,
+      by,
+    }
   }
   const lift = 60 + Math.min(120, Math.abs(by - ay) * 0.2)
-  return `M${ax},${ay} C${ax + lift + offsetX},${ay - lift + offsetY} ${bx - lift + offsetX},${by - lift + offsetY} ${bx},${by}`
+  return {
+    ax,
+    ay,
+    c1x: ax + lift + offsetX,
+    c1y: ay - lift + offsetY,
+    c2x: bx - lift + offsetX,
+    c2y: by - lift + offsetY,
+    bx,
+    by,
+  }
 }
 
-/** The point a dragged edge handle sits on: the anchor midpoint plus the bend. */
+export function edgePath(a, b, bend) {
+  const curve = edgeCurve(a, b, bend)
+  return `M${curve.ax},${curve.ay} C${curve.c1x},${curve.c1y} ${curve.c2x},${curve.c2y} ${curve.bx},${curve.by}`
+}
+
+/** A point on the actual cubic at t=0.5, used by the label and drag handle. */
 export function edgeHandlePoint(a, b, bend) {
+  const curve = edgeCurve(a, b, bend)
   return {
-    x: (a.x + NODE_W + b.x) / 2 + (Number(bend && bend.x) || 0),
-    y: (a.y + NODE_H + b.y) / 2 + (Number(bend && bend.y) || 0),
+    x: 0.125 * curve.ax + 0.375 * curve.c1x + 0.375 * curve.c2x + 0.125 * curve.bx,
+    y: 0.125 * curve.ay + 0.375 * curve.c1y + 0.375 * curve.c2y + 0.125 * curve.by,
   }
 }
 
