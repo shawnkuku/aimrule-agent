@@ -22,6 +22,7 @@ export { normalizeState }
 import { StoreManager } from './host/storage.js'
 import { collectCodeSources } from './host/code-source.js'
 import { locateNodeSources } from './host/source-locate.js'
+import { breakModuleCycles } from './host/module-graph.js'
 import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
 export const name = 'aimrule'
@@ -747,8 +748,23 @@ export function apply(ctx, config = {}) {
         }
         locateNodeSources(normalized.nodes, codeFiles)
       }
+      // Modules may nest, but a module call graph that loops back on itself
+      // would make the canvas impossible to enter/exit predictably.
+      const moduleGraph = breakModuleCycles(normalized.nodes, normalized.edges)
+      if (moduleGraph.removed.length > 0) {
+        normalized.edges = moduleGraph.edges
+      }
       const cycle = findCycle(normalized.nodes, normalized.edges)
       const notes = Array.isArray(value.notes) ? [...value.notes] : []
+      if (moduleGraph.removed.length > 0) {
+        const labels = new Map(normalized.nodes.map((node) => [node.id, (node.data && node.data.label) || node.id]))
+        notes.push(
+          `检测到模块相互引用：${moduleGraph.removed
+            .slice(0, 6)
+            .map((edge) => `${labels.get(edge.source) || edge.source} → ${labels.get(edge.target) || edge.target}`)
+            .join('、')}${moduleGraph.removed.length > 6 ? ' 等' : ''}；已移除回边，避免模块循环嵌套。`,
+        )
+      }
       if (cycle) notes.push(`检测到循环流程：${cycle.slice(0, 8).join(' → ')}${cycle.length > 8 ? ' → …' : ''}；已保留该环路，测试执行遇到重复节点会停止。`)
       const store = await storeFor(project, flow)
       const previous = await store.read()
@@ -1128,7 +1144,7 @@ export function apply(ctx, config = {}) {
   ctx.tools.register({
     name: 'aimrule_parse_code',
     description:
-      'Reverse-engineer business logic from an existing source file: reads the file, its relative imports, and directly called methods, focuses on an entry method (or the first method with a branch), and writes the recovered branches and calculations to the AimRule canvas as nested modules.',
+      'Reverse-engineer business logic from an existing source file: reads the file, its relative imports, and called methods up to four call levels deep, focuses on an entry method (or the first method with a branch), and writes the recovered branches and calculations to the AimRule canvas as nested modules.',
     parameters: {
       path: { type: 'string', description: 'Source file path, relative to the session working directory.' },
       method: { type: 'string', description: 'Optional function/method name to focus on for class-based code; defaults to the first method with a branch.' },
@@ -1180,7 +1196,7 @@ export function apply(ctx, config = {}) {
         codeFiles: collected.files.map((file) => ({ path: file.file || file.path, text: file.text, startLine: file.startLine || 1 })),
       })
       const notes = Array.isArray(result.notes) ? [...result.notes] : []
-      if (collected.focus) notes.unshift(`已聚焦方法 ${collected.focus}，并展开其直接调用的方法。`)
+      if (collected.focus) notes.unshift(`已聚焦方法 ${collected.focus}，并展开最多 4 层调用。`)
       if (collected.truncated) {
         notes.push(`源码较多，仅包含 ${collected.files.length} 个文件 / ${collected.chars} 字；未包含的调用规则可能缺失。`)
       }

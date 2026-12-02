@@ -163,7 +163,7 @@ back off.
 | Tool | Purpose |
 | --- | --- |
 | `aimrule_generate` | Policy text / chat log → nested rule graph. |
-| `aimrule_parse_code` | Source file + relative imports + called methods → nested modules with recovered branches and calculations. |
+| `aimrule_parse_code` | Source file + relative imports + called methods (up to 4 levels) → nested modules with recovered branches and calculations. |
 | `aimrule_canvas` | Read the canvas, or replace it with a constructed graph. |
 | `aimrule_test` | Generate or run the canvas tests. |
 | `aimrule_export` | Write the four engineering artifacts. |
@@ -326,7 +326,7 @@ PDF / 旧版 Office 时需要。
 | 工具 | 作用 |
 | --- | --- |
 | `aimrule_generate` | 条文/对话 → 嵌套规则图。 |
-| `aimrule_parse_code` | 源码、相对导入及被调用方法 → 嵌套模块与还原的分支、计算。 |
+| `aimrule_parse_code` | 源码、相对导入及被调用方法（最多 4 层）→ 嵌套模块与还原的分支、计算。 |
 | `aimrule_canvas` | 读取画布，或用构造好的图替换。 |
 | `aimrule_test` | 生成或运行画布测试。 |
 | `aimrule_export` | 写四类工程产物。 |

@@ -5,8 +5,8 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { collectMethodSections, isMethodLanguage, selectEntryMethod } from './code-methods.js'
 import { lineAt } from './source-locate.js'
 
-export const MAX_CODE_FILES = 12
-export const MAX_CODE_CHARS = 60000
+export const MAX_CODE_FILES = 16
+export const MAX_CODE_CHARS = 90000
 
 const CODE_EXTENSIONS = new Set([
   '.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts',
@@ -127,8 +127,9 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
       let truncated = false
       const related = await collectMethodSections(entry, selected.text, root, {
         maxChars: Math.max(0, maxChars - total),
-        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 5,
-        maxPerMethod: Number(options.maxPerMethod) > 0 ? Number(options.maxPerMethod) : 5000,
+        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 8,
+        maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 4,
+        maxPerMethod: Number(options.maxPerMethod) > 0 ? Number(options.maxPerMethod) : 8000,
         focusClass: selected.className,
       })
       if (related.truncated) truncated = true
@@ -189,7 +190,8 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
     if (remaining > 400) {
       const related = await collectMethodSections(entry, files[0].text, root, {
         maxChars: remaining,
-        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 8,
+        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 12,
+        maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 4,
       })
       if (related.truncated) truncated = true
       for (const section of related.sections) {

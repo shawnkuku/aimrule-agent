@@ -14,6 +14,8 @@ import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { apply, findCycle, graphIssues } from '../index.js'
 import { normalizeState } from '../host/state.js'
+import { breakModuleCycles } from '../host/module-graph.js'
+import { CODE_EXTRACT_SYSTEM } from '../host/llm.js'
 
 let route
 
@@ -33,6 +35,37 @@ const optionalState = normalizeState({
 assert.equal(optionalState.nodes[0].type, 'database')
 assert.equal(optionalState.nodes[0].data.action, '读取 dbo.Wage')
 console.log('PASS optional node types survive host normalization')
+
+const moduleNodes = [
+  { id: 'm1', type: 'module', data: { label: 'A' } },
+  { id: 'm2', type: 'module', data: { label: 'B' } },
+  { id: 'm3', type: 'module', data: { label: 'C' } },
+]
+const moduleEdges = [
+  { id: 'e1', source: 'm1', target: 'm2' },
+  { id: 'e2', source: 'm2', target: 'm1' },
+  { id: 'e3', source: 'm2', target: 'm3' },
+]
+const moduleGraph = breakModuleCycles(moduleNodes, moduleEdges)
+assert.equal(moduleGraph.removed.length, 1)
+assert.equal(moduleGraph.edges.length, 2)
+console.log('PASS module call cycles remove a back edge')
+assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))
+assert.ok(CODE_EXTRACT_SYSTEM.includes('最多 5 层'))
+assert.ok(CODE_EXTRACT_SYSTEM.includes('A→B→A'))
+console.log('PASS code prompt allows nested modules and forbids mutual module cycles')
+
+const nestedState = normalizeState({
+  nodes: [
+    { id: 'm1', type: 'module', data: { label: 'outer' } },
+    { id: 'm2', type: 'module', parentId: 'm1', data: { label: 'inner' } },
+    { id: 'n1', type: 'start', parentId: 'm2', data: { label: 'S' } },
+  ],
+  edges: [],
+})
+assert.equal(nestedState.nodes.find((node) => node.id === 'm2').parentId, 'm1')
+assert.equal(nestedState.nodes.find((node) => node.id === 'n1').parentId, 'm2')
+console.log('PASS nested module parent chains survive normalization')
 
 let llmEnabled = true
 const llmResponses = []

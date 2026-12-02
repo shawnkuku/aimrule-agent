@@ -245,7 +245,7 @@ async function listCodeFiles(root, limit) {
  * @param entryPath - the file the user named.
  * @param entryText - the entry excerpt whose calls are followed.
  * @param rootDir - workspace root.
- * @param options - `{ maxMethods, maxChars, maxScanFiles }`.
+ * @param options - `{ maxMethods, maxChars, maxScanFiles, maxDepth, maxPerMethod }`.
  * @returns `{ sections, truncated }`.
  */
 export async function collectMethodSections(entryPath, entryText, rootDir, options = {}) {
@@ -254,6 +254,7 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
   const maxMethods = Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 8
   const maxChars = Number(options.maxChars) > 0 ? Number(options.maxChars) : 26000
   const maxScanFiles = Number(options.maxScanFiles) > 0 ? Number(options.maxScanFiles) : 180
+  const maxDepth = Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 3
   const entryDir = dirname(entryPath)
   const types = variableTypes(entryText)
   const referencedTypes = new Set([...types.values()])
@@ -322,7 +323,6 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
     else if (secondary.length > 0) call = secondary.shift()
     else if (primary.length > 0) call = primary.shift()
     else break
-    if (used.has(call.name)) continue
     const candidates = (index.get(call.name) || []).filter((method) => !String(entryText).includes(method.signature.trim()))
     if (candidates.length === 0) continue
     const preferred = (call.receiver && types.get(call.receiver)) || call.ownerClass
@@ -331,7 +331,9 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
       candidates.find((item) => !preferred || referencedTypes.has(item.className)) ||
       candidates[0]
     if (!method) continue
-    used.add(call.name)
+    const methodKey = `${method.file}:${method.className || ''}:${method.name}`
+    if (used.has(methodKey)) continue
+    used.add(methodKey)
     if (call.depth === 0) primaryTaken += 1
     const room = Math.min(maxChars - chars, Number(options.maxPerMethod) > 0 ? Number(options.maxPerMethod) : 9000)
     if (room < 400) {
@@ -349,7 +351,7 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
       text,
     })
     chars += text.length
-    if (call.depth < 2) {
+    if (call.depth < maxDepth) {
       for (const next of calledMethods(method.text)) secondary.push({ ...next, depth: call.depth + 1, ownerClass: method.className })
     }
   }

@@ -56,7 +56,12 @@ try {
   )
   await writeFile(
     join(root, 'src', 'B.cs'),
-    'public class B\n{\n    public void Inner()\n    {\n        Deep();\n    }\n\n    public void Deep()\n    {\n        var x = 1;\n    }\n}\n',
+    'public class B\n{\n    public void Inner()\n    {\n        Deep();\n    }\n\n    public void Deep()\n    {\n        var c = new C();\n        c.Deeper();\n    }\n}\n',
+    'utf8',
+  )
+  await writeFile(
+    join(root, 'src', 'C.cs'),
+    'public class C\n{\n    public void Deeper()\n    {\n        var x = 2;\n    }\n}\n',
     'utf8',
   )
   const cs = await collectCodeSources(join(root, 'src', 'A.cs'), root)
@@ -69,6 +74,9 @@ try {
   assert.equal(deep.startLine, 8, 'second-level method keeps its absolute start line')
   assert.equal(inner.file, 'src/B.cs')
   assert.equal(cs.files[0].startLine, 1, 'the entry excerpt starts at line 1')
+  assert.ok(cs.files.some((file) => file.path.endsWith('C.cs :: C.Deeper')), 'calls beyond the second level are included by default')
+  const shallow = await collectCodeSources(join(root, 'src', 'A.cs'), root, { maxDepth: 1 })
+  assert.ok(!shallow.files.some((file) => file.path.endsWith('C.cs :: C.Deeper')), 'maxDepth bounds the call traversal')
 
   const clipped = await collectCodeSources(join(root, 'src', 'main.js'), root, { maxChars: 20 })
   assert.equal(clipped.truncated, true)
