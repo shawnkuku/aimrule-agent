@@ -6,7 +6,7 @@
  */
 
 import assert from 'node:assert/strict'
-import { lineAt, locateNodeSources, normalizeSourcePath } from '../host/source-locate.js'
+import { lineAt, locateNodeSources, normalizeSourcePath, resolveQuoteLine } from '../host/source-locate.js'
 import { applySourceLocations, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
 
 assert.equal(lineAt('a\nb\nc', 4), 3)
@@ -60,3 +60,10 @@ assert.deepEqual(sourceLocationOf({ data: { sourceRef: 'src/order.ts:7-9' } }), 
 
 console.log('PASS quoted source lines resolve to a file and 1-based line')
 console.log('PASS path:line source quotes hydrate existing nodes')
+const shifted = resolveQuoteLine('using System;\n\n// inserted\n\nif (total > limit) {\n  return deny();\n}\n', 'if (total > limit) {', 1)
+assert.deepEqual(shifted, { line: 5, endLine: 5, matched: true })
+const duplicate = resolveQuoteLine('if (x) {\na\nif (x) {\nb\n', 'if (x) {', 3)
+assert.equal(duplicate.line, 3)
+const missing = resolveQuoteLine('a\nb\nc\n', 'not in file', 2)
+assert.deepEqual(missing, { line: 2, endLine: 2, matched: false })
+console.log('PASS quotes re-anchor a shifted line and fall back to the stored line')

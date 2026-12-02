@@ -1570,7 +1570,10 @@ export default function AimRulePage(props) {
         return
       }
       try {
-        props.openSource(target)
+        const pending = props.openSource(target)
+        if (pending && typeof pending.catch === 'function') {
+          pending.catch((caught) => notify(caught.message || '打开文件失败', 'error'))
+        }
       } catch (caught) {
         notify(caught.message || '打开文件失败', 'error')
       }
@@ -3648,7 +3651,7 @@ export default function AimRulePage(props) {
                                   openSourcePicker(single.id, true)
                                   return
                                 }
-                                openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 })
+                                openSourceLocation({ ...(sourceLocationOf(single) || { file: single.data.file, line: 1 }), quote: single.data.sourceRef })
                               },
                             },
                             '定位',
@@ -4521,12 +4524,28 @@ function AimRuleTabTitle(props) {
 }
 
 /** Open a workspace file at its recorded line through the right Sidebar. */
-export function openSourceInSidebar(client, sessionId, locator) {
+export async function openSourceInSidebar(client, sessionId, locator, project) {
   const sidebar = client && (client.sidebarRight || (typeof client.get === 'function' ? client.get('sidebarRight') : null))
   if (!sidebar || typeof sidebar.openResource !== 'function') throw new Error('Harness 侧栏文件预览不可用')
   const file = String((locator && locator.file) || '').trim()
   if (!file) throw new Error('没有可打开的文件路径')
-  const line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1
+  let line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1
+  const quote = String((locator && locator.quote) || '').trim()
+  if (quote && project) {
+    // Line numbers are hints. Re-anchor against the quote before opening so a
+    // reformat or insertion above the target still lands on the right code.
+    try {
+      const response = await fetch('/aimrule/api/locate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ project, path: file, line, quote }),
+      })
+      const data = await response.json()
+      if (response.ok && data && data.ok && Number(data.line) > 0) line = Math.floor(Number(data.line))
+    } catch {
+      /* keep the stored line when re-anchoring is unavailable */
+    }
+  }
   const address = workspaceFileAddress(sessionId, file)
   sidebar.openResource(address, { params: { line } })
   // The file preview mounts a navigator beside itself. Run the Sidebar's own
@@ -4624,7 +4643,7 @@ export function AimRuleTabBody(props) {
     lockProject: Boolean(cwd),
     lockedProjectLabel: cwd ? baseName(cwd) : '',
     tabVisible: tab ? tab.visible : true,
-    openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
+    openSource: (locator) => openSourceInSidebar(client, sessionId, locator, cwd),
     insertToConversation: (text) => insertIntoMainComposer(client, sessionId, text),
   })
 }

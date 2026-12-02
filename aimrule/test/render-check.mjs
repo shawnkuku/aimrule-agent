@@ -518,6 +518,27 @@ const addressOk =
   openedResources[0].options.params.line === 12
 console.log(`${addressOk ? 'PASS' : 'FAIL'} node location opens the session file address at its line`)
 if (!addressOk) failed += 1
+
+const locatePayloads = []
+const originalFetch = globalThis.fetch
+globalThis.fetch = async (url, options) => {
+  if (String(url).includes('/aimrule/api/locate')) {
+    locatePayloads.push(JSON.parse(options.body))
+    return { ok: true, status: 200, json: async () => ({ ok: true, line: 87, endLine: 88, matched: true }) }
+  }
+  return originalFetch(url, options)
+}
+const openedBeforeReanchor = openedResources.length
+await tabApi.openSourceInSidebar(sidebarClient, 'sess-1', { file: 'src/policy.ts', line: 12, quote: 'if (total > limit) {' }, '/tmp/proj')
+globalThis.fetch = originalFetch
+const reanchored =
+  openedResources.length === openedBeforeReanchor + 1 &&
+  openedResources[openedResources.length - 1].options.params.line === 87 &&
+  locatePayloads[0] &&
+  locatePayloads[0].path === 'src/policy.ts' &&
+  locatePayloads[0].project === '/tmp/proj'
+console.log(`${reanchored ? 'PASS' : 'FAIL'} locate re-anchors a moved quote before opening the preview`)
+if (!reanchored) failed += 1
 const invokedCommands = []
 const navigatorClient = {
   get(service) {

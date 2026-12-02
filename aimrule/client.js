@@ -1918,7 +1918,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           onMouseDown: (event) => event.stopPropagation(),
           onClick: (event) => {
             event.stopPropagation();
-            if (typeof onOpenSource === "function") onOpenSource(location);
+            if (typeof onOpenSource === "function") onOpenSource({ ...location, quote: data.sourceRef });
           }
         },
         "\xA7 ",
@@ -3422,7 +3422,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           return;
         }
         try {
-          props.openSource(target);
+          const pending = props.openSource(target);
+          if (pending && typeof pending.catch === "function") {
+            pending.catch((caught) => notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u5931\u8D25", "error"));
+          }
         } catch (caught) {
           notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u5931\u8D25", "error");
         }
@@ -5357,7 +5360,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                             openSourcePicker(single.id, true);
                             return;
                           }
-                          openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 });
+                          openSourceLocation({ ...sourceLocationOf(single) || { file: single.data.file, line: 1 }, quote: single.data.sourceRef });
                         }
                       },
                       "\u5B9A\u4F4D"
@@ -6177,12 +6180,25 @@ ${content}`).join("");
     const title = info && info.tab && info.tab.title ? info.tab.title : "\u6D41\u7A0B\u56FE";
     return h("span", { className: "aimrule-tab-title" }, h(AimRuleIcon, { size: 14 }), h("span", null, title));
   }
-  function openSourceInSidebar(client, sessionId, locator) {
+  async function openSourceInSidebar(client, sessionId, locator, project) {
     const sidebar = client && (client.sidebarRight || (typeof client.get === "function" ? client.get("sidebarRight") : null));
     if (!sidebar || typeof sidebar.openResource !== "function") throw new Error("Harness \u4FA7\u680F\u6587\u4EF6\u9884\u89C8\u4E0D\u53EF\u7528");
     const file = String(locator && locator.file || "").trim();
     if (!file) throw new Error("\u6CA1\u6709\u53EF\u6253\u5F00\u7684\u6587\u4EF6\u8DEF\u5F84");
-    const line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1;
+    let line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1;
+    const quote = String(locator && locator.quote || "").trim();
+    if (quote && project) {
+      try {
+        const response = await fetch("/aimrule/api/locate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ project, path: file, line, quote })
+        });
+        const data = await response.json();
+        if (response.ok && data && data.ok && Number(data.line) > 0) line = Math.floor(Number(data.line));
+      } catch {
+      }
+    }
     const address = workspaceFileAddress(sessionId, file);
     sidebar.openResource(address, { params: { line } });
     const shortcuts = client && (client.shortcuts || (typeof client.get === "function" ? client.get("shortcuts") : null));
@@ -6264,7 +6280,7 @@ ${body}` : body);
       lockProject: Boolean(cwd),
       lockedProjectLabel: cwd ? baseName(cwd) : "",
       tabVisible: tab ? tab.visible : true,
-      openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
+      openSource: (locator) => openSourceInSidebar(client, sessionId, locator, cwd),
       insertToConversation: (text) => insertIntoMainComposer(client, sessionId, text)
     });
   }

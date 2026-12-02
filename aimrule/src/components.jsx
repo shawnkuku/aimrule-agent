@@ -65,7 +65,7 @@ export function NodeCard({ node, selected, connectTarget, childCount, onMouseDow
             onMouseDown: (event) => event.stopPropagation(),
             onClick: (event) => {
               event.stopPropagation()
-              if (typeof onOpenSource === 'function') onOpenSource(location)
+              if (typeof onOpenSource === 'function') onOpenSource({ ...location, quote: data.sourceRef })
             },
           },
           '§ ',

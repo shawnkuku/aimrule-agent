@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { inflateRawSync, inflateSync } from 'node:zlib'
-import { join, resolve, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { buildExports, summarize } from './shared/export.js'
 import { generateCases, runCase } from './shared/evaluate.js'
 import { MAX_NODES, TYPES, normalizeState, str } from './host/state.js'
@@ -21,7 +21,7 @@ import { MAX_NODES, TYPES, normalizeState, str } from './host/state.js'
 export { normalizeState }
 import { StoreManager } from './host/storage.js'
 import { collectCodeSources } from './host/code-source.js'
-import { locateNodeSources } from './host/source-locate.js'
+import { locateNodeSources, resolveQuoteLine } from './host/source-locate.js'
 import { breakModuleCycles } from './host/module-graph.js'
 import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
@@ -470,6 +470,25 @@ export function apply(ctx, config = {}) {
       const store = await storeFor(project, flow)
       const state = await store.read()
       return { ok: true, state, warning: store.warning || '', dir: store.dir, project: project || '', flow: store.id, flows: await store.workspace.list() }
+    },
+    async locate({ project, path, line, quote } = {}) {
+      const workspace = await manager.workspace(project)
+      // Workspace stores live under <project>/.aimrule; locate reads the project tree.
+      const root = project ? resolve(workspace.dir, '..') : resolve(workspace.dir)
+      const full = resolve(root, String(path || ''))
+      if (full !== root && !full.startsWith(root + sep)) throw new Error('文件路径超出工作区')
+      const info = await stat(full).catch(() => null)
+      if (!info || !info.isFile()) throw new Error('文件不存在或不是文件')
+      if (info.size > 5_000_000) throw new Error('文件过大，无法按引用定位')
+      const text = await readFile(full, 'utf8')
+      const resolved = resolveQuoteLine(text, quote, line)
+      return {
+        ok: true,
+        path: relative(root, full).replace(/\\/g, '/'),
+        line: resolved.line,
+        endLine: resolved.endLine,
+        matched: resolved.matched,
+      }
     },
     async save(raw, project, flow) {
       const store = await storeFor(project, flow)
@@ -1029,6 +1048,11 @@ export function apply(ctx, config = {}) {
         if (path === 'state' && (req.method === 'PUT' || req.method === 'POST')) {
           const body = await readJson(req)
           sendJson(res, 200, await api.save(body.state || body, project, body.flow || flow))
+          return
+        }
+        if (path === 'locate' && req.method === 'POST') {
+          const body = await readJson(req)
+          sendJson(res, 200, await api.locate(body))
           return
         }
         if (path === 'ingest' && req.method === 'POST') {

@@ -163,3 +163,51 @@ export function locateNodeSources(nodes, files) {
   }
   return located
 }
+
+
+/**
+ * Re-anchor a stored line after the file has changed. The quote (sourceRef) is
+ * the stable anchor; the stored line is only a hint for choosing between
+ * repeated occurrences.
+ *
+ * @param text - the current file text.
+ * @param quote - the verbatim source quote stored on the node.
+ * @param nearLine - the previously stored 1-based line.
+ * @returns `{ line, endLine, matched }` with a clamped line.
+ */
+export function resolveQuoteLine(text, quote, nearLine = 0) {
+  const body = String(text || '')
+  const lines = body.split(/\r?\n/)
+  const total = Math.max(1, lines.length)
+  const near = Math.max(1, Math.min(total, Math.floor(Number(nearLine) || 1)))
+  const quoteLines = String(quote || '')
+    .trim()
+    .replace(/^[`'"]+|[`'"]+$/g, '')
+    .split(/\r?\n/)
+    .map((line) => normalizedWithMap(line).text)
+    .filter((line) => line.length >= 4)
+  if (quoteLines.length === 0) return { line: near, endLine: near, matched: false }
+  let best = null
+  for (let index = 0; index < lines.length; index += 1) {
+    const flat = normalizedWithMap(lines[index]).text
+    if (!flat) continue
+    let score = 0
+    for (const needle of quoteLines) {
+      if (flat.includes(needle)) score += needle.length
+    }
+    if (score <= 0) continue
+    const distance = Math.abs(index + 1 - near)
+    if (!best || score > best.score || (score === best.score && distance < best.distance)) {
+      best = { line: index + 1, score, distance }
+    }
+  }
+  if (best) return { line: best.line, endLine: best.line + quoteLines.length - 1, matched: true }
+  // A multi-line quote can still match the joined body even when no single
+  // line carries all of it.
+  const match = matchInText(body, quote)
+  if (match) {
+    const line = lineAt(body, match.index)
+    return { line, endLine: line + quoteLines.length - 1, matched: true }
+  }
+  return { line: near, endLine: near, matched: false }
+}

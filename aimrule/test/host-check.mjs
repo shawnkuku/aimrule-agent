@@ -7,7 +7,7 @@
  */
 
 import { strict as assert } from 'node:assert'
-import { mkdtemp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -178,6 +178,20 @@ function canvas(name, extraNodes = [], extraEdges = []) {
 const transcript = await call({ sessionId: 'live-session', maxChars: 4000 }, '/aimrule/api/transcript')
 assert.equal(transcript.status, 200)
 assert.match(transcript.data.text, /状态为例外时转人工复核/)
+
+const locateRoot = await mkdtemp(join(tmpdir(), 'aimrule-locate-'))
+try {
+  await writeFile(join(locateRoot, 'order.ts'), 'line 1\n// inserted\nif (total > limit) {\n  return deny()\n}\n', 'utf8')
+  const located = await call({ project: locateRoot, path: 'order.ts', line: 1, quote: 'if (total > limit) {' }, '/aimrule/api/locate')
+  assert.equal(located.status, 200)
+  assert.equal(located.data.line, 3)
+  assert.equal(located.data.matched, true)
+  const outside = await call({ project: locateRoot, path: '../escape.ts', line: 1, quote: 'x' }, '/aimrule/api/locate')
+  assert.equal(outside.status, 500)
+  console.log('PASS locate API re-anchors quotes inside the project and rejects escapes')
+} finally {
+  await rm(locateRoot, { recursive: true, force: true })
+}
 assert.match(transcript.data.text, /明白，会保留例外分支/)
 assert.doesNotMatch(transcript.data.text, /runtime noise|tool noise|ignore me/)
 assert.equal(transcript.data.messages, 2)
