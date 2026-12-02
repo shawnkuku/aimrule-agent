@@ -318,9 +318,34 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 const edgeAfter = edgePath()
-const edgeDragged = Boolean(edgeHit) && edgeBefore !== edgeAfter && Boolean(container.querySelector('.aimrule-edge-handle'))
-console.log(`${edgeDragged ? 'PASS' : 'FAIL'} dragging a connection line bends it and shows the handle`)
+const edgeDragged =
+  Boolean(edgeHit) &&
+  edgeBefore !== edgeAfter &&
+  Boolean(container.querySelector('.aimrule-edge-handle')) &&
+  !container.querySelector('.aimrule-inspector')
+console.log(`${edgeDragged ? 'PASS' : 'FAIL'} dragging a connection line bends it without opening the drawer`)
 if (!edgeDragged) failed += 1
+
+await React.act(async () => {
+  edgeHit.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 520, clientY: 250 }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const edgeMenu = container.querySelector('.aimrule-edge-menu')
+const edgeMenuNoDrawer = Boolean(edgeMenu) && !container.querySelector('.aimrule-inspector')
+await React.act(async () => {
+  const property = edgeMenu ? [...edgeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('属性')) : null
+  if (property) property.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const edgeInspector = container.querySelector('.aimrule-inspector h3')
+const edgeProperties = edgeMenuNoDrawer && Boolean(edgeInspector && edgeInspector.textContent.includes('连线属性'))
+console.log(`${edgeProperties ? 'PASS' : 'FAIL'} edge properties open only from the right-click menu`)
+if (!edgeProperties) failed += 1
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 2, clientY: 2 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
 
 /* ---------------------------------------------------- layout directions */
 

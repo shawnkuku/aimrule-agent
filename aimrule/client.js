@@ -2329,6 +2329,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [panning, setPanning] = useState(false);
     const [canvasMenu, setCanvasMenu] = useState(null);
     const [nodeMenu, setNodeMenu] = useState(null);
+    const [edgeMenu, setEdgeMenu] = useState(null);
     const [canvasTool, setCanvasTool] = useState("select");
     const [exportTab, setExportTab] = useState("flow.md");
     const [sourcePicker, setSourcePicker] = useState(false);
@@ -3187,6 +3188,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         setSelectedEdge(edge.id);
         setSelection([]);
         selectionRef.current = [];
+        setInspectorOpen(false);
         const current2 = docRef.current;
         if (!current2) return;
         const start = toWorld(event.clientX, event.clientY);
@@ -3393,7 +3395,22 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           return;
         }
         event.preventDefault();
-        if (event.target.closest && event.target.closest("[data-edge-id]")) return;
+        const edgeHost = event.target.closest ? event.target.closest("[data-edge-id]") : null;
+        if (edgeHost) {
+          const id = edgeHost.getAttribute("data-edge-id");
+          setSelectedEdge(id);
+          setSelection([]);
+          selectionRef.current = [];
+          setInspectorOpen(false);
+          setEdgeMenu({
+            x: Math.max(8, Math.min(event.clientX - rect.left, rect.width - 222)),
+            y: Math.max(8, Math.min(event.clientY - rect.top, rect.height - 168)),
+            id
+          });
+          setNodeMenu(null);
+          setCanvasMenu(null);
+          return;
+        }
         setCanvasMenu({
           x: Math.max(8, Math.min(event.clientX - rect.left, rect.width - 222)),
           y: Math.max(8, Math.min(event.clientY - rect.top, rect.height - 376)),
@@ -4062,7 +4079,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           return;
         }
         if (event.key.startsWith("Arrow") && selectionRef.current.length > 0) {
-          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || typePanel || modulePanel || toolsMenu || layoutMenu) return;
+          if (modal || addMenu || canvasMenu || nodeMenu || edgeMenu || flowMenu || moreMenu || sourcePicker || typePanel || modulePanel || toolsMenu || layoutMenu) return;
           event.preventDefault();
           const step = event.shiftKey ? 10 : 1;
           nudgeSelection(
@@ -4073,13 +4090,14 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         }
         if (event.key === "Escape") {
           const hadOverlay = Boolean(
-            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || sourcePicker || typePanel || layoutMenu
+            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || edgeMenu || sourcePicker || typePanel || layoutMenu
           );
           setSelection([]);
           setSelectedEdge(null);
           setModal(null);
           setCanvasMenu(null);
           setNodeMenu(null);
+          setEdgeMenu(null);
           setSourcePicker(false);
           setTypePanel(false);
           setModulePanel(false);
@@ -4119,7 +4137,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
       };
-    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, typePanel, undo]);
+    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, edgeMenu, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, typePanel, undo]);
     const workspaceTree = useMemo(
       () => filterWorkspaceTree(buildWorkspaceTree(workspaceEntries), workspaceFilter),
       [workspaceEntries, workspaceFilter]
@@ -5119,11 +5137,12 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             })
           ) : null,
           toast ? h("div", { className: "aimrule-toast", "data-tone": toast.tone }, toast.text) : null,
-          canvasMenu || nodeMenu ? h("div", {
+          canvasMenu || nodeMenu || edgeMenu ? h("div", {
             className: "aimrule-flow-mask",
             onClick: () => {
               setCanvasMenu(null);
               setNodeMenu(null);
+              setEdgeMenu(null);
             }
           }) : null,
           canvasMenu ? h(
@@ -5258,7 +5277,61 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             )
           ) : null
         ),
-        (single || selection.length > 1) && inspectorOpen || selectedEdgeObj ? h(
+        edgeMenu ? h(
+          "div",
+          {
+            className: "aimrule-canvas-menu aimrule-edge-menu",
+            style: { left: edgeMenu.x, top: edgeMenu.y },
+            onMouseDown: (event) => event.stopPropagation(),
+            onContextMenu: (event) => event.preventDefault()
+          },
+          h("div", { className: "aimrule-canvas-menu-title" }, "\u8FDE\u7EBF\u64CD\u4F5C"),
+          h(
+            "button",
+            {
+              className: "aimrule-add-item",
+              onClick: () => {
+                setSelectedEdge(edgeMenu.id);
+                setSelection([]);
+                selectionRef.current = [];
+                setInspectorOpen(true);
+                setEdgeMenu(null);
+              }
+            },
+            h("span", { className: "aimrule-menu-glyph" }, "\u25A4"),
+            "\u5C5E\u6027"
+          ),
+          h(
+            "button",
+            {
+              className: "aimrule-add-item",
+              onClick: () => {
+                resetEdgeBend(edgeMenu.id);
+                setEdgeMenu(null);
+              }
+            },
+            h("span", { className: "aimrule-menu-glyph" }, "\u2301"),
+            "\u62C9\u76F4\u8FDE\u7EBF"
+          ),
+          h("div", { className: "aimrule-flow-menu-sep" }),
+          h(
+            "button",
+            {
+              className: "aimrule-add-item",
+              "data-danger": true,
+              onClick: () => {
+                const current2 = docRef.current;
+                if (current2) applyDoc({ ...current2, edges: current2.edges.filter((edge) => edge.id !== edgeMenu.id) });
+                setSelectedEdge(null);
+                setInspectorOpen(false);
+                setEdgeMenu(null);
+              }
+            },
+            h("span", { className: "aimrule-menu-glyph" }, "\u232B"),
+            "\u5220\u9664\u8FDE\u7EBF"
+          )
+        ) : null,
+        (single || selection.length > 1 || selectedEdgeObj) && inspectorOpen ? h(
           "aside",
           { className: "aimrule-inspector" },
           h(

@@ -354,6 +354,7 @@ export default function AimRulePage(props) {
   const [panning, setPanning] = useState(false)
   const [canvasMenu, setCanvasMenu] = useState(null)
   const [nodeMenu, setNodeMenu] = useState(null)
+  const [edgeMenu, setEdgeMenu] = useState(null)
   const [canvasTool, setCanvasTool] = useState('select')
   const [exportTab, setExportTab] = useState('flow.md')
   const [sourcePicker, setSourcePicker] = useState(false)
@@ -1295,6 +1296,7 @@ export default function AimRulePage(props) {
       setSelectedEdge(edge.id)
       setSelection([])
       selectionRef.current = []
+      setInspectorOpen(false)
       const current = docRef.current
       if (!current) return
       const start = toWorld(event.clientX, event.clientY)
@@ -1522,7 +1524,22 @@ export default function AimRulePage(props) {
         return
       }
       event.preventDefault()
-      if (event.target.closest && event.target.closest('[data-edge-id]')) return
+      const edgeHost = event.target.closest ? event.target.closest('[data-edge-id]') : null
+      if (edgeHost) {
+        const id = edgeHost.getAttribute('data-edge-id')
+        setSelectedEdge(id)
+        setSelection([])
+        selectionRef.current = []
+        setInspectorOpen(false)
+        setEdgeMenu({
+          x: Math.max(8, Math.min(event.clientX - rect.left, rect.width - 222)),
+          y: Math.max(8, Math.min(event.clientY - rect.top, rect.height - 168)),
+          id,
+        })
+        setNodeMenu(null)
+        setCanvasMenu(null)
+        return
+      }
       setCanvasMenu({
         x: Math.max(8, Math.min(event.clientX - rect.left, rect.width - 222)),
         y: Math.max(8, Math.min(event.clientY - rect.top, rect.height - 376)),
@@ -2249,7 +2266,7 @@ export default function AimRulePage(props) {
         return
       }
       if (event.key.startsWith('Arrow') && selectionRef.current.length > 0) {
-        if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || typePanel || modulePanel || toolsMenu || layoutMenu) return
+        if (modal || addMenu || canvasMenu || nodeMenu || edgeMenu || flowMenu || moreMenu || sourcePicker || typePanel || modulePanel || toolsMenu || layoutMenu) return
         event.preventDefault()
         const step = event.shiftKey ? 10 : 1
         nudgeSelection(
@@ -2268,6 +2285,7 @@ export default function AimRulePage(props) {
             addMenu ||
             canvasMenu ||
             nodeMenu ||
+            edgeMenu ||
             sourcePicker ||
             typePanel ||
             layoutMenu,
@@ -2277,6 +2295,7 @@ export default function AimRulePage(props) {
         setModal(null)
         setCanvasMenu(null)
         setNodeMenu(null)
+        setEdgeMenu(null)
         setSourcePicker(false)
         setTypePanel(false)
         setModulePanel(false)
@@ -2316,7 +2335,7 @@ export default function AimRulePage(props) {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, typePanel, undo])
+  }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, edgeMenu, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, typePanel, undo])
 
   /* -------------------------------------------------------------- derived */
 
@@ -3381,12 +3400,13 @@ export default function AimRulePage(props) {
             )
           : null,
         toast ? h('div', { className: 'aimrule-toast', 'data-tone': toast.tone }, toast.text) : null,
-        canvasMenu || nodeMenu
+        canvasMenu || nodeMenu || edgeMenu
           ? h('div', {
               className: 'aimrule-flow-mask',
               onClick: () => {
                 setCanvasMenu(null)
                 setNodeMenu(null)
+                setEdgeMenu(null)
               },
             })
           : null,
@@ -3528,7 +3548,63 @@ export default function AimRulePage(props) {
             )
           : null,
       ),
-      ((single || selection.length > 1) && inspectorOpen) || selectedEdgeObj
+      edgeMenu
+        ? h(
+            'div',
+            {
+              className: 'aimrule-canvas-menu aimrule-edge-menu',
+              style: { left: edgeMenu.x, top: edgeMenu.y },
+              onMouseDown: (event) => event.stopPropagation(),
+              onContextMenu: (event) => event.preventDefault(),
+            },
+            h('div', { className: 'aimrule-canvas-menu-title' }, '连线操作'),
+            h(
+              'button',
+              {
+                className: 'aimrule-add-item',
+                onClick: () => {
+                  setSelectedEdge(edgeMenu.id)
+                  setSelection([])
+                  selectionRef.current = []
+                  setInspectorOpen(true)
+                  setEdgeMenu(null)
+                },
+              },
+              h('span', { className: 'aimrule-menu-glyph' }, '▤'),
+              '属性',
+            ),
+            h(
+              'button',
+              {
+                className: 'aimrule-add-item',
+                onClick: () => {
+                  resetEdgeBend(edgeMenu.id)
+                  setEdgeMenu(null)
+                },
+              },
+              h('span', { className: 'aimrule-menu-glyph' }, '⌁'),
+              '拉直连线',
+            ),
+            h('div', { className: 'aimrule-flow-menu-sep' }),
+            h(
+              'button',
+              {
+                className: 'aimrule-add-item',
+                'data-danger': true,
+                onClick: () => {
+                  const current = docRef.current
+                  if (current) applyDoc({ ...current, edges: current.edges.filter((edge) => edge.id !== edgeMenu.id) })
+                  setSelectedEdge(null)
+                  setInspectorOpen(false)
+                  setEdgeMenu(null)
+                },
+              },
+              h('span', { className: 'aimrule-menu-glyph' }, '⌫'),
+              '删除连线',
+            ),
+          )
+        : null,
+      (single || selection.length > 1 || selectedEdgeObj) && inspectorOpen
         ? h(
             'aside',
             { className: 'aimrule-inspector' },
