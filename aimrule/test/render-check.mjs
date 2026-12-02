@@ -905,9 +905,26 @@ if (!(quickPanel && quickRows > 0 && quickInserted && quickDropped && quickClose
 
 await React.act(async () => {
   const moduleCard = container.querySelector('[data-node-id="m1"]')
+  moduleCard.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+})
+const drawerHiddenOnModuleClick = !container.querySelector('.aimrule-inspector')
+await React.act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 340))
+})
+const moduleDrawerDelayed = drawerHiddenOnModuleClick && Boolean(container.querySelector('.aimrule-inspector'))
+await React.act(async () => {
+  const moduleCard = container.querySelector('[data-node-id="m1"]')
+  moduleCard.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+  moduleCard.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
   moduleCard.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }))
+  await new Promise((resolve) => setTimeout(resolve, 30))
 })
 const crumbs = Boolean(container.querySelector('.aimrule-canvas-crumbs'))
+console.log(`${moduleDrawerDelayed ? 'PASS' : 'FAIL'} a module click delays the drawer so double-click can enter`)
+if (!moduleDrawerDelayed) failed += 1
 const home = container.querySelector('.aimrule-crumb-home')
 await React.act(async () => {
   if (home) home.click()

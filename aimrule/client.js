@@ -2160,6 +2160,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const interactionRef = useRef(null);
     const contentBoundsRef = useRef(null);
     const scrollbarDragRef = useRef(false);
+    const drawerTimerRef = useRef(0);
     const canvasScrollRef = useRef(null);
     const saveTimerRef = useRef(null);
     const savedDocRef = useRef(null);
@@ -2173,6 +2174,19 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     useEffect(() => {
       docRef.current = doc;
     }, [doc]);
+    const cancelModuleInspector = useCallback(() => {
+      if (!drawerTimerRef.current) return;
+      clearTimeout(drawerTimerRef.current);
+      drawerTimerRef.current = 0;
+    }, []);
+    const scheduleModuleInspector = useCallback(() => {
+      cancelModuleInspector();
+      drawerTimerRef.current = setTimeout(() => {
+        drawerTimerRef.current = 0;
+        setSelecting(false);
+      }, 300);
+    }, [cancelModuleInspector]);
+    useEffect(() => () => cancelModuleInspector(), [cancelModuleInspector]);
     useEffect(() => {
       if (!ready) return void 0;
       const stage = stageRef.current;
@@ -2905,7 +2919,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const onMove = (moveEvent) => track(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
           interactionRef.current = null;
-          setSelecting(false);
+          if (node.type === "module" && !moved) scheduleModuleInspector();
+          else {
+            cancelModuleInspector();
+            setSelecting(false);
+          }
           stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
@@ -2920,7 +2938,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       },
-      [moveNodes, pushHistoryOnce, stopEdgeScroll, toWorld]
+      [cancelModuleInspector, moveNodes, pushHistoryOnce, scheduleModuleInspector, stopEdgeScroll, toWorld]
     );
     const beginConnect = useCallback(
       (event, node) => {
@@ -4760,6 +4778,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 onDoubleClick: (event) => {
                   if (node.type === "module") {
                     event.stopPropagation();
+                    cancelModuleInspector();
+                    setSelecting(false);
                     drill(node.id);
                   }
                 },

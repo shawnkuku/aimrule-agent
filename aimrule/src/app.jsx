@@ -341,6 +341,7 @@ export default function AimRulePage(props) {
   const interactionRef = useRef(null)
   const contentBoundsRef = useRef(null)
   const scrollbarDragRef = useRef(false)
+  const drawerTimerRef = useRef(0)
   const canvasScrollRef = useRef(null)
   const saveTimerRef = useRef(null)
   const savedDocRef = useRef(null)
@@ -356,6 +357,22 @@ export default function AimRulePage(props) {
   useEffect(() => {
     docRef.current = doc
   }, [doc])
+
+  const cancelModuleInspector = useCallback(() => {
+    if (!drawerTimerRef.current) return
+    clearTimeout(drawerTimerRef.current)
+    drawerTimerRef.current = 0
+  }, [])
+
+  const scheduleModuleInspector = useCallback(() => {
+    cancelModuleInspector()
+    drawerTimerRef.current = setTimeout(() => {
+      drawerTimerRef.current = 0
+      setSelecting(false)
+    }, 300)
+  }, [cancelModuleInspector])
+
+  useEffect(() => () => cancelModuleInspector(), [cancelModuleInspector])
 
   useEffect(() => {
     if (!ready) return undefined
@@ -1163,7 +1180,11 @@ export default function AimRulePage(props) {
       const onMove = (moveEvent) => track(moveEvent.clientX, moveEvent.clientY)
       const onUp = () => {
         interactionRef.current = null
-        setSelecting(false)
+        if (node.type === 'module' && !moved) scheduleModuleInspector()
+        else {
+          cancelModuleInspector()
+          setSelecting(false)
+        }
         stopEdgeScroll()
         window.removeEventListener('mousemove', onMove)
         window.removeEventListener('mouseup', onUp)
@@ -1179,7 +1200,7 @@ export default function AimRulePage(props) {
       window.addEventListener('mousemove', onMove)
       window.addEventListener('mouseup', onUp)
     },
-    [moveNodes, pushHistoryOnce, stopEdgeScroll, toWorld],
+    [cancelModuleInspector, moveNodes, pushHistoryOnce, scheduleModuleInspector, stopEdgeScroll, toWorld],
   )
 
   const beginConnect = useCallback(
@@ -3164,6 +3185,8 @@ export default function AimRulePage(props) {
               onDoubleClick: (event) => {
                 if (node.type === 'module') {
                   event.stopPropagation()
+                  cancelModuleInspector()
+                  setSelecting(false)
                   drill(node.id)
                 }
               },
