@@ -12,6 +12,16 @@ const PROSE = {
   calc: '计算',
   action: '动作',
   module: '模块',
+  database: '数据库',
+  input: '输入',
+  output: '输出',
+  manual: '人工',
+  manualOutput: '人工输出',
+  preparation: '准备',
+  document: '文档',
+  delay: '延迟',
+  connector: '连接点',
+  note: '注释',
 }
 
 export function nodeTypeLabel(type) {
@@ -66,6 +76,19 @@ function mermaidShape(node) {
       return `[(${label})]`
     case 'module':
       return `${label}`
+    case 'database':
+      return `[(${label})]`
+    case 'input':
+      return `[/${label}/]`
+    case 'output':
+      return `[\\${label}\\]`
+    case 'manual':
+    case 'manualOutput':
+      return `[/${label}\\]`
+    case 'preparation':
+      return `{{${label}}}`
+    case 'connector':
+      return `((${label}))`
     default:
       return `[${label}]`
   }

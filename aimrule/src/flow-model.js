@@ -12,9 +12,93 @@ export const TYPE_META = {
   action: { label: '动作', glyph: '⚡', color: 'var(--aimrule-action)', hint: '执行与副作用' },
   end: { label: '结束', glyph: '■', color: 'var(--aimrule-end)', hint: '输出与结果' },
   module: { label: '模块', glyph: '▣', color: 'var(--aimrule-module)', hint: '可嵌套黑盒' },
+  database: {
+    label: '数据库',
+    glyph: '▤',
+    color: 'var(--aimrule-database)',
+    hint: '数据存储与读写',
+    optional: true,
+    desc: '数据库、缓存或存储表的读写节点，对应 dsh-flow 的圆柱形状。',
+  },
+  input: {
+    label: '输入',
+    glyph: '↘',
+    color: 'var(--aimrule-input)',
+    hint: '外部数据进入',
+    optional: true,
+    desc: '外部数据或参数进入流程的节点，对应 dsh-flow 的平行四边形。',
+  },
+  output: {
+    label: '输出',
+    glyph: '↗',
+    color: 'var(--aimrule-output)',
+    hint: '结果产出',
+    optional: true,
+    desc: '文件、结果或外部动作的输出节点，对应 dsh-flow 的旗形/反向平行四边形。',
+  },
+  manual: {
+    label: '人工',
+    glyph: '☝',
+    color: 'var(--aimrule-manual)',
+    hint: '人工操作/介入',
+    optional: true,
+    desc: '需要人工处理、复核或录入的节点，对应 dsh-flow 的梯形。',
+  },
+  manualOutput: {
+    label: '人工输出',
+    glyph: '☝',
+    color: 'var(--aimrule-manual)',
+    hint: '人工产出的结果',
+    optional: true,
+    desc: '人工填写、审核后产出的结果节点，对应 dsh-flow 的反向梯形。',
+  },
+  preparation: {
+    label: '准备',
+    glyph: '⬡',
+    color: 'var(--aimrule-preparation)',
+    hint: '流程准备/汇合',
+    optional: true,
+    desc: '准备动作或多路汇合节点，对应 dsh-flow 的六边形。',
+  },
+  document: {
+    label: '文档',
+    glyph: '▥',
+    color: 'var(--aimrule-document)',
+    hint: '文档/报表',
+    optional: true,
+    desc: '生成或读取文档、报表、凭证的节点。',
+  },
+  delay: {
+    label: '延迟',
+    glyph: '◷',
+    color: 'var(--aimrule-delay)',
+    hint: '等待/定时',
+    optional: true,
+    desc: '等待、定时或超时节点；测试执行时按普通步骤通过。',
+  },
+  connector: {
+    label: '连接点',
+    glyph: '○',
+    color: 'var(--aimrule-connector)',
+    hint: '跨区域连接',
+    optional: true,
+    desc: '跨区域或跨页的连线锚点，对应 dsh-flow 的圆形。',
+  },
+  note: {
+    label: '注释',
+    glyph: '✎',
+    color: 'var(--aimrule-note)',
+    hint: '说明与备注',
+    optional: true,
+    desc: '不参与执行的说明节点，用来标注口径、风险或待确认事项。',
+  },
 }
-export const TYPE_ORDER = ['start', 'judge', 'calc', 'action', 'end', 'module']
 
+/** Types every canvas offers; optional types are opt-in. */
+export const CORE_TYPE_ORDER = ['start', 'judge', 'calc', 'action', 'end', 'module']
+/** Extra types a reader can enable from the node-type manager. */
+export const OPTIONAL_TYPE_ORDER = ['database', 'input', 'output', 'manual', 'manualOutput', 'preparation', 'document', 'delay', 'connector', 'note']
+export const TYPE_ORDER = [...CORE_TYPE_ORDER, ...OPTIONAL_TYPE_ORDER]
 
 export function uid(prefix) {
   return prefix + Math.random().toString(36).slice(2, 8)

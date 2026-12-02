@@ -11,6 +11,7 @@ export const CSS = `
   --aim-muted:var(--dsw-alias-label-tertiary);--aim-text:var(--dsw-alias-label-primary);
   --aim-base:var(--dsw-alias-bg-base);--aim-layer:var(--dsw-alias-bg-layer-1);--aim-raised:var(--dsw-alias-bg-layer-2);
   --aim-hover:var(--dsw-alias-interactive-bg-hover);--aim-danger:var(--dsw-alias-state-error-primary);
+  --aimrule-database:var(--dsw-static-cyan-500,#0891b2);--aimrule-input:var(--dsw-static-sky-500,#0ea5e9);--aimrule-output:var(--dsw-static-teal-500,#14b8a6);--aimrule-manual:var(--dsw-static-orange-500,#f97316);--aimrule-preparation:var(--dsw-static-indigo-500,#6366f1);--aimrule-document:var(--dsw-static-neutral-bluish-500,#64748b);--aimrule-delay:var(--dsw-static-amber-500,#d97706);--aimrule-connector:var(--dsw-static-neutral-bluish-400,#94a3b8);--aimrule-note:var(--dsw-static-yellow-500,#eab308);
   --aimrule-start:var(--dsw-static-green-500,#22c55e);--aimrule-judge:var(--dsw-static-amber-500,#f59e0b);
   --aimrule-calc:var(--dsw-static-blue-500,#3b82f6);--aimrule-action:var(--dsw-static-violet-600,#7c3aed);
   --aimrule-end:var(--dsw-static-red-500,#ef4444);--aimrule-module:var(--dsw-static-neutral-bluish-500,#979da6);
@@ -257,7 +258,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-add{background:var(--aim-action);color:var(--aim-action-ink);font-size:18px;font-weight:600}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-add:hover{background:var(--aim-action-hover);color:var(--aim-action-ink)}
 .aimrule-bar-sep{width:1px;height:16px;background:var(--aim-line);margin:0 3px}
-.aimrule-add-menu{position:absolute;left:0;top:calc(100% + 8px);width:236px;z-index:31;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
+.aimrule-add-menu{position:absolute;left:0;top:calc(100% + 8px);width:236px;max-height:min(70vh,520px);overflow:auto;z-index:31;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
 .aimrule-add-menu-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--aim-muted);padding:5px 8px 7px;font-weight:600}
 .aimrule-add-item{display:flex;align-items:center;gap:9px;width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--aim-text);text-align:left;cursor:pointer;font:inherit}
 .aimrule-add-item:hover{background:var(--aim-hover)}
@@ -368,6 +369,20 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-modal-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:.5px solid var(--aim-line);flex:none}
 .aimrule-modal-head h2{font-size:14px;margin:0;font-weight:600;flex:1}
 .aimrule-modal-body{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:0}
+.aimrule-type-overlay{z-index:44}
+.aimrule-type-modal{width:min(560px,100%)}
+.aimrule-type-body{gap:14px}
+.aimrule-type-section{display:flex;flex-direction:column;gap:6px}
+.aimrule-type-section h3{margin:0;font-size:11px;letter-spacing:.02em;color:var(--aim-muted);font-weight:600}
+.aimrule-type-row{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border:.5px solid var(--aim-line);border-radius:10px;background:var(--aim-layer);cursor:pointer;min-width:0}
+.aimrule-type-row[data-enabled=true]{border-color:var(--aim-accent);background:var(--aim-accent-soft)}
+.aimrule-type-row input{margin:3px 0 0;flex:none}
+.aimrule-type-row .aimrule-dot{margin-top:5px;flex:none}
+.aimrule-type-static{cursor:default;background:color-mix(in srgb, var(--aim-base) 55%, transparent)}
+.aimrule-type-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.aimrule-type-text b{font-size:12px;font-weight:600;color:var(--aim-text)}
+.aimrule-type-text span{font-size:11px;line-height:1.5;color:var(--aim-muted)}
+.aimrule-type-badge{flex:none;font-size:9.5px;color:var(--aim-muted);border:.5px solid var(--aim-line);border-radius:999px;padding:1px 6px;margin-top:1px}
 .aimrule-history-btn{width:26px;height:26px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:.5px solid var(--aim-line);border-radius:7px;background:var(--aim-layer);color:var(--aim-muted);cursor:pointer;margin-left:2px}
 .aimrule-history-btn:hover{background:var(--aim-hover);color:var(--aim-text)}
 .aimrule-history-btn:disabled{opacity:.4;cursor:default}

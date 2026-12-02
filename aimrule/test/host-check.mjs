@@ -26,6 +26,14 @@ assert.equal(locatedState.nodes[0].data.line, 12)
 assert.equal(locatedState.nodes[0].data.endLine, 14)
 console.log('PASS nodes keep a normalized file and line location')
 
+const optionalState = normalizeState({
+  nodes: [{ id: 'n1', type: 'database', data: { label: '工资表', action: '读取 dbo.Wage' } }],
+  edges: [],
+})
+assert.equal(optionalState.nodes[0].type, 'database')
+assert.equal(optionalState.nodes[0].data.action, '读取 dbo.Wage')
+console.log('PASS optional node types survive host normalization')
+
 let llmEnabled = true
 const llmResponses = []
 const llm = {

@@ -49,9 +49,91 @@
     calc: { label: "\u8BA1\u7B97", glyph: "\u2211", color: "var(--aimrule-calc)", hint: "\u516C\u5F0F\u4E0E\u67E5\u8868" },
     action: { label: "\u52A8\u4F5C", glyph: "\u26A1", color: "var(--aimrule-action)", hint: "\u6267\u884C\u4E0E\u526F\u4F5C\u7528" },
     end: { label: "\u7ED3\u675F", glyph: "\u25A0", color: "var(--aimrule-end)", hint: "\u8F93\u51FA\u4E0E\u7ED3\u679C" },
-    module: { label: "\u6A21\u5757", glyph: "\u25A3", color: "var(--aimrule-module)", hint: "\u53EF\u5D4C\u5957\u9ED1\u76D2" }
+    module: { label: "\u6A21\u5757", glyph: "\u25A3", color: "var(--aimrule-module)", hint: "\u53EF\u5D4C\u5957\u9ED1\u76D2" },
+    database: {
+      label: "\u6570\u636E\u5E93",
+      glyph: "\u25A4",
+      color: "var(--aimrule-database)",
+      hint: "\u6570\u636E\u5B58\u50A8\u4E0E\u8BFB\u5199",
+      optional: true,
+      desc: "\u6570\u636E\u5E93\u3001\u7F13\u5B58\u6216\u5B58\u50A8\u8868\u7684\u8BFB\u5199\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u5706\u67F1\u5F62\u72B6\u3002"
+    },
+    input: {
+      label: "\u8F93\u5165",
+      glyph: "\u2198",
+      color: "var(--aimrule-input)",
+      hint: "\u5916\u90E8\u6570\u636E\u8FDB\u5165",
+      optional: true,
+      desc: "\u5916\u90E8\u6570\u636E\u6216\u53C2\u6570\u8FDB\u5165\u6D41\u7A0B\u7684\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u5E73\u884C\u56DB\u8FB9\u5F62\u3002"
+    },
+    output: {
+      label: "\u8F93\u51FA",
+      glyph: "\u2197",
+      color: "var(--aimrule-output)",
+      hint: "\u7ED3\u679C\u4EA7\u51FA",
+      optional: true,
+      desc: "\u6587\u4EF6\u3001\u7ED3\u679C\u6216\u5916\u90E8\u52A8\u4F5C\u7684\u8F93\u51FA\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u65D7\u5F62/\u53CD\u5411\u5E73\u884C\u56DB\u8FB9\u5F62\u3002"
+    },
+    manual: {
+      label: "\u4EBA\u5DE5",
+      glyph: "\u261D",
+      color: "var(--aimrule-manual)",
+      hint: "\u4EBA\u5DE5\u64CD\u4F5C/\u4ECB\u5165",
+      optional: true,
+      desc: "\u9700\u8981\u4EBA\u5DE5\u5904\u7406\u3001\u590D\u6838\u6216\u5F55\u5165\u7684\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u68AF\u5F62\u3002"
+    },
+    manualOutput: {
+      label: "\u4EBA\u5DE5\u8F93\u51FA",
+      glyph: "\u261D",
+      color: "var(--aimrule-manual)",
+      hint: "\u4EBA\u5DE5\u4EA7\u51FA\u7684\u7ED3\u679C",
+      optional: true,
+      desc: "\u4EBA\u5DE5\u586B\u5199\u3001\u5BA1\u6838\u540E\u4EA7\u51FA\u7684\u7ED3\u679C\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u53CD\u5411\u68AF\u5F62\u3002"
+    },
+    preparation: {
+      label: "\u51C6\u5907",
+      glyph: "\u2B21",
+      color: "var(--aimrule-preparation)",
+      hint: "\u6D41\u7A0B\u51C6\u5907/\u6C47\u5408",
+      optional: true,
+      desc: "\u51C6\u5907\u52A8\u4F5C\u6216\u591A\u8DEF\u6C47\u5408\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u516D\u8FB9\u5F62\u3002"
+    },
+    document: {
+      label: "\u6587\u6863",
+      glyph: "\u25A5",
+      color: "var(--aimrule-document)",
+      hint: "\u6587\u6863/\u62A5\u8868",
+      optional: true,
+      desc: "\u751F\u6210\u6216\u8BFB\u53D6\u6587\u6863\u3001\u62A5\u8868\u3001\u51ED\u8BC1\u7684\u8282\u70B9\u3002"
+    },
+    delay: {
+      label: "\u5EF6\u8FDF",
+      glyph: "\u25F7",
+      color: "var(--aimrule-delay)",
+      hint: "\u7B49\u5F85/\u5B9A\u65F6",
+      optional: true,
+      desc: "\u7B49\u5F85\u3001\u5B9A\u65F6\u6216\u8D85\u65F6\u8282\u70B9\uFF1B\u6D4B\u8BD5\u6267\u884C\u65F6\u6309\u666E\u901A\u6B65\u9AA4\u901A\u8FC7\u3002"
+    },
+    connector: {
+      label: "\u8FDE\u63A5\u70B9",
+      glyph: "\u25CB",
+      color: "var(--aimrule-connector)",
+      hint: "\u8DE8\u533A\u57DF\u8FDE\u63A5",
+      optional: true,
+      desc: "\u8DE8\u533A\u57DF\u6216\u8DE8\u9875\u7684\u8FDE\u7EBF\u951A\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u5706\u5F62\u3002"
+    },
+    note: {
+      label: "\u6CE8\u91CA",
+      glyph: "\u270E",
+      color: "var(--aimrule-note)",
+      hint: "\u8BF4\u660E\u4E0E\u5907\u6CE8",
+      optional: true,
+      desc: "\u4E0D\u53C2\u4E0E\u6267\u884C\u7684\u8BF4\u660E\u8282\u70B9\uFF0C\u7528\u6765\u6807\u6CE8\u53E3\u5F84\u3001\u98CE\u9669\u6216\u5F85\u786E\u8BA4\u4E8B\u9879\u3002"
+    }
   };
-  var TYPE_ORDER = ["start", "judge", "calc", "action", "end", "module"];
+  var CORE_TYPE_ORDER = ["start", "judge", "calc", "action", "end", "module"];
+  var OPTIONAL_TYPE_ORDER = ["database", "input", "output", "manual", "manualOutput", "preparation", "document", "delay", "connector", "note"];
+  var TYPE_ORDER = [...CORE_TYPE_ORDER, ...OPTIONAL_TYPE_ORDER];
   function uid(prefix) {
     return prefix + Math.random().toString(36).slice(2, 8);
   }
@@ -348,6 +430,7 @@
   --aim-muted:var(--dsw-alias-label-tertiary);--aim-text:var(--dsw-alias-label-primary);
   --aim-base:var(--dsw-alias-bg-base);--aim-layer:var(--dsw-alias-bg-layer-1);--aim-raised:var(--dsw-alias-bg-layer-2);
   --aim-hover:var(--dsw-alias-interactive-bg-hover);--aim-danger:var(--dsw-alias-state-error-primary);
+  --aimrule-database:var(--dsw-static-cyan-500,#0891b2);--aimrule-input:var(--dsw-static-sky-500,#0ea5e9);--aimrule-output:var(--dsw-static-teal-500,#14b8a6);--aimrule-manual:var(--dsw-static-orange-500,#f97316);--aimrule-preparation:var(--dsw-static-indigo-500,#6366f1);--aimrule-document:var(--dsw-static-neutral-bluish-500,#64748b);--aimrule-delay:var(--dsw-static-amber-500,#d97706);--aimrule-connector:var(--dsw-static-neutral-bluish-400,#94a3b8);--aimrule-note:var(--dsw-static-yellow-500,#eab308);
   --aimrule-start:var(--dsw-static-green-500,#22c55e);--aimrule-judge:var(--dsw-static-amber-500,#f59e0b);
   --aimrule-calc:var(--dsw-static-blue-500,#3b82f6);--aimrule-action:var(--dsw-static-violet-600,#7c3aed);
   --aimrule-end:var(--dsw-static-red-500,#ef4444);--aimrule-module:var(--dsw-static-neutral-bluish-500,#979da6);
@@ -594,7 +677,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-add{background:var(--aim-action);color:var(--aim-action-ink);font-size:18px;font-weight:600}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-add:hover{background:var(--aim-action-hover);color:var(--aim-action-ink)}
 .aimrule-bar-sep{width:1px;height:16px;background:var(--aim-line);margin:0 3px}
-.aimrule-add-menu{position:absolute;left:0;top:calc(100% + 8px);width:236px;z-index:31;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
+.aimrule-add-menu{position:absolute;left:0;top:calc(100% + 8px);width:236px;max-height:min(70vh,520px);overflow:auto;z-index:31;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
 .aimrule-add-menu-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--aim-muted);padding:5px 8px 7px;font-weight:600}
 .aimrule-add-item{display:flex;align-items:center;gap:9px;width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:var(--aim-text);text-align:left;cursor:pointer;font:inherit}
 .aimrule-add-item:hover{background:var(--aim-hover)}
@@ -705,6 +788,20 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-modal-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:.5px solid var(--aim-line);flex:none}
 .aimrule-modal-head h2{font-size:14px;margin:0;font-weight:600;flex:1}
 .aimrule-modal-body{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:0}
+.aimrule-type-overlay{z-index:44}
+.aimrule-type-modal{width:min(560px,100%)}
+.aimrule-type-body{gap:14px}
+.aimrule-type-section{display:flex;flex-direction:column;gap:6px}
+.aimrule-type-section h3{margin:0;font-size:11px;letter-spacing:.02em;color:var(--aim-muted);font-weight:600}
+.aimrule-type-row{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border:.5px solid var(--aim-line);border-radius:10px;background:var(--aim-layer);cursor:pointer;min-width:0}
+.aimrule-type-row[data-enabled=true]{border-color:var(--aim-accent);background:var(--aim-accent-soft)}
+.aimrule-type-row input{margin:3px 0 0;flex:none}
+.aimrule-type-row .aimrule-dot{margin-top:5px;flex:none}
+.aimrule-type-static{cursor:default;background:color-mix(in srgb, var(--aim-base) 55%, transparent)}
+.aimrule-type-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.aimrule-type-text b{font-size:12px;font-weight:600;color:var(--aim-text)}
+.aimrule-type-text span{font-size:11px;line-height:1.5;color:var(--aim-muted)}
+.aimrule-type-badge{flex:none;font-size:9.5px;color:var(--aim-muted);border:.5px solid var(--aim-line);border-radius:999px;padding:1px 6px;margin-top:1px}
 .aimrule-history-btn{width:26px;height:26px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:.5px solid var(--aim-line);border-radius:7px;background:var(--aim-layer);color:var(--aim-muted);cursor:pointer;margin-left:2px}
 .aimrule-history-btn:hover{background:var(--aim-hover);color:var(--aim-text)}
 .aimrule-history-btn:disabled{opacity:.4;cursor:default}
@@ -812,7 +909,17 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     judge: "\u5224\u65AD",
     calc: "\u8BA1\u7B97",
     action: "\u52A8\u4F5C",
-    module: "\u6A21\u5757"
+    module: "\u6A21\u5757",
+    database: "\u6570\u636E\u5E93",
+    input: "\u8F93\u5165",
+    output: "\u8F93\u51FA",
+    manual: "\u4EBA\u5DE5",
+    manualOutput: "\u4EBA\u5DE5\u8F93\u51FA",
+    preparation: "\u51C6\u5907",
+    document: "\u6587\u6863",
+    delay: "\u5EF6\u8FDF",
+    connector: "\u8FDE\u63A5\u70B9",
+    note: "\u6CE8\u91CA"
   };
   function nodeTypeLabel(type) {
     return PROSE[type] || type || "\u8282\u70B9";
@@ -854,6 +961,19 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         return `[(${label})]`;
       case "module":
         return `${label}`;
+      case "database":
+        return `[(${label})]`;
+      case "input":
+        return `[/${label}/]`;
+      case "output":
+        return `[\\${label}\\]`;
+      case "manual":
+      case "manualOutput":
+        return `[/${label}\\]`;
+      case "preparation":
+        return `{{${label}}}`;
+      case "connector":
+        return `((${label}))`;
       default:
         return `[${label}]`;
     }
@@ -1914,6 +2034,17 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
   }
 
   // src/app.jsx
+  var NODE_TYPES_STORAGE_KEY = "aimrule.nodeTypes";
+  function readExtraNodeTypes() {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(NODE_TYPES_STORAGE_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      return raw.filter((type) => OPTIONAL_TYPE_ORDER.includes(type));
+    } catch {
+      return [];
+    }
+  }
   function prepareDocument(state) {
     if (!state) return state;
     const next = hasMissingPositions(state) ? layoutState(state) : state;
@@ -2136,6 +2267,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [modulePanel, setModulePanel] = useState(false);
     const [toolsMenu, setToolsMenu] = useState(false);
     const [layoutMenu, setLayoutMenu] = useState(false);
+    const [typePanel, setTypePanel] = useState(false);
+    const [extraTypes, setExtraTypes] = useState(readExtraNodeTypes);
     const [moduleFilter, setModuleFilter] = useState("");
     const [modulePreviewKey, setModulePreviewKey] = useState("");
     const recentStorageKey = `aimrule.recentModules:${project || "global"}`;
@@ -2208,6 +2341,22 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const moduleWrapRef = useRef(null);
     const moduleDragRef = useRef(false);
     const moduleInsertOffsetRef = useRef(0);
+    const enabledTypes = useMemo(
+      () => [...CORE_TYPE_ORDER, ...OPTIONAL_TYPE_ORDER.filter((type) => extraTypes.includes(type))],
+      [extraTypes]
+    );
+    const addableTypes = useMemo(() => enabledTypes.filter((type) => type !== "start" && type !== "end"), [enabledTypes]);
+    const toggleExtraType = useCallback((type) => {
+      if (!OPTIONAL_TYPE_ORDER.includes(type)) return;
+      setExtraTypes((current2) => {
+        const next = current2.includes(type) ? current2.filter((item) => item !== type) : [...current2, type];
+        try {
+          window.localStorage.setItem(NODE_TYPES_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+        }
+        return next;
+      });
+    }, []);
     const ready = doc !== null;
     useEffect(() => {
       docRef.current = doc;
@@ -3836,7 +3985,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           return;
         }
         if (event.key.startsWith("Arrow") && selectionRef.current.length > 0) {
-          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu || layoutMenu) return;
+          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || typePanel || modulePanel || toolsMenu || layoutMenu) return;
           event.preventDefault();
           const step = event.shiftKey ? 10 : 1;
           nudgeSelection(
@@ -3847,7 +3996,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         }
         if (event.key === "Escape") {
           const hadOverlay = Boolean(
-            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || sourcePicker || layoutMenu
+            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || sourcePicker || typePanel || layoutMenu
           );
           setSelection([]);
           setSelectedEdge(null);
@@ -3855,6 +4004,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           setCanvasMenu(null);
           setNodeMenu(null);
           setSourcePicker(false);
+          setTypePanel(false);
           setModulePanel(false);
           setToolsMenu(false);
           setLayoutMenu(false);
@@ -3892,7 +4042,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
       };
-    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo]);
+    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, typePanel, undo]);
     const workspaceTree = useMemo(
       () => filterWorkspaceTree(buildWorkspaceTree(workspaceEntries), workspaceFilter),
       [workspaceEntries, workspaceFilter]
@@ -4346,7 +4496,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               "div",
               { className: "aimrule-add-menu" },
               h("div", { className: "aimrule-add-menu-title" }, "\u6DFB\u52A0\u8282\u70B9"),
-              ...["judge", "calc", "action", "module"].map(
+              ...addableTypes.map(
                 (type) => h(
                   "button",
                   {
@@ -4365,6 +4515,19 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                     h("span", null, TYPE_META[type].hint)
                   )
                 )
+              ),
+              h("div", { className: "aimrule-flow-menu-sep" }),
+              h(
+                "button",
+                {
+                  className: "aimrule-add-item",
+                  onClick: () => {
+                    setAddMenu(false);
+                    setTypePanel(true);
+                  }
+                },
+                h("span", { className: "aimrule-menu-glyph" }, "\u2699"),
+                "\u7BA1\u7406\u8282\u70B9\u7C7B\u578B\u2026"
               )
             ) : null,
             addMenu ? h("div", { className: "aimrule-flow-mask", onClick: () => setAddMenu(false) }) : null,
@@ -4690,6 +4853,14 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 "button",
                 { className: "aimrule-flow-option", onClick: () => {
                   setMoreMenu(false);
+                  setTypePanel(true);
+                } },
+                "\u8282\u70B9\u7C7B\u578B\u2026"
+              ),
+              h(
+                "button",
+                { className: "aimrule-flow-option", onClick: () => {
+                  setMoreMenu(false);
                   setModal("export");
                 } },
                 "\u5BFC\u51FA"
@@ -4889,7 +5060,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               onContextMenu: (event) => event.preventDefault()
             },
             h("div", { className: "aimrule-canvas-menu-title" }, "\u65B0\u5EFA\u8282\u70B9"),
-            ...["start", "judge", "calc", "action", "end", "module"].map(
+            ...enabledTypes.map(
               (type) => h(
                 "button",
                 {
@@ -5056,7 +5227,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                         nodes: state.nodes.map((node) => node.id === single.id ? { ...node, type: event.target.value } : node)
                       }))
                     },
-                    ...TYPE_ORDER.map((type) => h("option", { key: type, value: type }, TYPE_META[type].label))
+                    ...(enabledTypes.includes(single.type) ? enabledTypes : [...enabledTypes, single.type]).map((type) => h("option", { key: type, value: type }, TYPE_META[type].label))
                   )
                 ),
                 h(
@@ -5325,6 +5496,81 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             { className: "aimrule-modal-foot" },
             h("span", { className: "aimrule-hint", style: { marginRight: "auto" } }, "\u70B9\u51FB\u6587\u4EF6\u884C\u5373\u53EF\u8BBE\u4E3A\u8282\u70B9\u6765\u6E90\uFF1B\u4E4B\u540E\u5728\u8282\u70B9\u6216\u68C0\u67E5\u5668\u91CC\u70B9\u300C\u5B9A\u4F4D\u300D\u6253\u5F00\u5BF9\u5E94\u884C\u3002"),
             h("button", { className: "aimrule-btn", onClick: () => setSourcePicker(false) }, "\u5B8C\u6210")
+          )
+        )
+      ) : null,
+      typePanel ? h(
+        "div",
+        {
+          className: "aimrule-overlay aimrule-type-overlay",
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) setTypePanel(false);
+          }
+        },
+        h(
+          "div",
+          { className: "aimrule-modal aimrule-type-modal" },
+          h(
+            "div",
+            { className: "aimrule-modal-head" },
+            h("h2", null, "\u8282\u70B9\u7C7B\u578B"),
+            h("button", { className: "aimrule-btn", "data-kind": "ghost", onClick: () => setTypePanel(false) }, "\u2715")
+          ),
+          h(
+            "div",
+            { className: "aimrule-modal-body aimrule-type-body" },
+            h("p", { className: "aimrule-hint" }, "\u9ED8\u8BA4\u542F\u7528\u6838\u5FC3\u8282\u70B9\uFF1B\u53EF\u9009\u7C7B\u578B\u6309\u9700\u542F\u7528\uFF0C\u542F\u7528\u540E\u4F1A\u51FA\u73B0\u5728\u6DFB\u52A0\u83DC\u5355\u3001\u7C7B\u578B\u9009\u62E9\u5668\u548C\u56FE\u4F8B\u4E2D\u3002"),
+            h(
+              "div",
+              { className: "aimrule-type-section" },
+              h("h3", null, "\u9ED8\u8BA4\u542F\u7528"),
+              ...CORE_TYPE_ORDER.map((type) => {
+                const meta = TYPE_META[type];
+                return h(
+                  "div",
+                  { key: type, className: "aimrule-type-row aimrule-type-static" },
+                  h("span", { className: "aimrule-dot", style: { background: meta.color } }),
+                  h(
+                    "div",
+                    { className: "aimrule-type-text" },
+                    h("b", null, meta.label),
+                    h("span", null, meta.hint)
+                  ),
+                  h("span", { className: "aimrule-type-badge" }, "\u59CB\u7EC8\u542F\u7528")
+                );
+              })
+            ),
+            h(
+              "div",
+              { className: "aimrule-type-section" },
+              h("h3", null, "\u53EF\u63D2\u62D4\u7C7B\u578B"),
+              ...OPTIONAL_TYPE_ORDER.map((type) => {
+                const meta = TYPE_META[type];
+                const active = extraTypes.includes(type);
+                return h(
+                  "label",
+                  { key: type, className: "aimrule-type-row", "data-enabled": active },
+                  h("input", {
+                    type: "checkbox",
+                    checked: active,
+                    onChange: () => toggleExtraType(type)
+                  }),
+                  h("span", { className: "aimrule-dot", style: { background: meta.color } }),
+                  h(
+                    "div",
+                    { className: "aimrule-type-text" },
+                    h("b", null, meta.label),
+                    h("span", null, meta.desc || meta.hint)
+                  )
+                );
+              })
+            )
+          ),
+          h(
+            "div",
+            { className: "aimrule-modal-foot" },
+            h("span", { className: "aimrule-hint", style: { marginRight: "auto" } }, `${enabledTypes.length} \u79CD\u8282\u70B9\u5DF2\u542F\u7528`),
+            h("button", { className: "aimrule-btn", onClick: () => setTypePanel(false) }, "\u5B8C\u6210")
           )
         )
       ) : null,
@@ -5811,7 +6057,7 @@ ${content}`).join("");
               h(
                 "div",
                 { className: "aimrule-legend" },
-                ...TYPE_ORDER.map(
+                ...enabledTypes.map(
                   (type) => h(
                     "div",
                     { key: type, className: "aimrule-legend-row" },

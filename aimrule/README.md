@@ -120,6 +120,22 @@ legacy Office import.
 - Arrow keys nudge selected nodes (Shift = 10px); ⌘Z / ⇧⌘Z undo/redo; Esc closes
   an overlay or goes up one module level.
 
+### Node types
+
+The core palette — start, judge, calc, action, end, and the structural module —
+is always available. Optional types are opt-in and appear only after the reader
+enables them:
+
+**database, input, output, manual, manual output, preparation, document,
+delay, connector, note**
+
+Open **＋ → 管理节点类型…** or **⋯ → 节点类型…** to toggle them. The optional set
+mirrors the flowchart shapes used by `dsh-flow` (cylinder, parallelogram,
+trapezoid, hexagon, circle, flag, and so on), while keeping the default canvas to
+the five semantic nodes plus modules. The choice is stored per device and flows
+keep any optional-type nodes that already exist even when the type is switched
+back off.
+
 ### Canvas history and modules
 
 - **画布历史** lists every canvas in the workspace, most recently updated first,
@@ -273,6 +289,18 @@ PDF / 旧版 Office 时需要。
   「更多工具」菜单里选择。
 - 框选或拖动节点时，选中状态实时更新，但检查器抽屉在松开鼠标后才出现。
 - 方向键微调（Shift = 10px）；⌘Z / ⇧⌘Z 撤销重做；Esc 关闭浮层或返回上一层模块。
+
+### 节点类型
+
+默认始终启用核心节点：开始、判断、计算、动作、结束，以及结构性的模块。可选节点
+按需启用，启用后才出现在添加菜单、类型选择器和图例中：
+
+**数据库、输入、输出、人工、人工输出、准备、文档、延迟、连接点、注释**
+
+在 **＋ → 管理节点类型…** 或 **⋯ → 节点类型…** 里勾选。可选类型参考
+`dsh-flow` 的流程图形状（圆柱、平行四边形、梯形、六边形、圆形、旗形等），默认
+画布仍只保留五个语义节点加模块。选择按设备保存；即使之后关掉某个类型，流程里
+已有的该类型节点仍会保留和显示。
 
 ### 画布历史与模块
 

@@ -1,11 +1,25 @@
 import { h, useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, ProjectPicker } from './components.jsx'
 
 /* ------------------------------------------------------------------ utils */
+
+const NODE_TYPES_STORAGE_KEY = 'aimrule.nodeTypes'
+
+/** Optional node types the reader enabled on this device. */
+function readExtraNodeTypes() {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(NODE_TYPES_STORAGE_KEY) || '[]')
+    if (!Array.isArray(raw)) return []
+    return raw.filter((type) => OPTIONAL_TYPE_ORDER.includes(type))
+  } catch {
+    return []
+  }
+}
 
 /** Lay out missing positions and recover file/line from `path:line` quotes. */
 function prepareDocument(state) {
@@ -285,6 +299,8 @@ export default function AimRulePage(props) {
   const [modulePanel, setModulePanel] = useState(false)
   const [toolsMenu, setToolsMenu] = useState(false)
   const [layoutMenu, setLayoutMenu] = useState(false)
+  const [typePanel, setTypePanel] = useState(false)
+  const [extraTypes, setExtraTypes] = useState(readExtraNodeTypes)
   const [moduleFilter, setModuleFilter] = useState('')
   const [modulePreviewKey, setModulePreviewKey] = useState('')
   const recentStorageKey = `aimrule.recentModules:${project || 'global'}`
@@ -358,6 +374,24 @@ export default function AimRulePage(props) {
   const moduleWrapRef = useRef(null)
   const moduleDragRef = useRef(false)
   const moduleInsertOffsetRef = useRef(0)
+
+  const enabledTypes = useMemo(
+    () => [...CORE_TYPE_ORDER, ...OPTIONAL_TYPE_ORDER.filter((type) => extraTypes.includes(type))],
+    [extraTypes],
+  )
+  const addableTypes = useMemo(() => enabledTypes.filter((type) => type !== 'start' && type !== 'end'), [enabledTypes])
+  const toggleExtraType = useCallback((type) => {
+    if (!OPTIONAL_TYPE_ORDER.includes(type)) return
+    setExtraTypes((current) => {
+      const next = current.includes(type) ? current.filter((item) => item !== type) : [...current, type]
+      try {
+        window.localStorage.setItem(NODE_TYPES_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore quota */
+      }
+      return next
+    })
+  }, [])
 
   const ready = doc !== null
 
@@ -2147,7 +2181,7 @@ export default function AimRulePage(props) {
         return
       }
       if (event.key.startsWith('Arrow') && selectionRef.current.length > 0) {
-        if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu || layoutMenu) return
+        if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || typePanel || modulePanel || toolsMenu || layoutMenu) return
         event.preventDefault()
         const step = event.shiftKey ? 10 : 1
         nudgeSelection(
@@ -2167,6 +2201,7 @@ export default function AimRulePage(props) {
             canvasMenu ||
             nodeMenu ||
             sourcePicker ||
+            typePanel ||
             layoutMenu,
         )
         setSelection([])
@@ -2175,6 +2210,7 @@ export default function AimRulePage(props) {
         setCanvasMenu(null)
         setNodeMenu(null)
         setSourcePicker(false)
+        setTypePanel(false)
         setModulePanel(false)
         setToolsMenu(false)
         setLayoutMenu(false)
@@ -2212,7 +2248,7 @@ export default function AimRulePage(props) {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo])
+  }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, typePanel, undo])
 
   /* -------------------------------------------------------------- derived */
 
@@ -2701,7 +2737,7 @@ export default function AimRulePage(props) {
                 'div',
                 { className: 'aimrule-add-menu' },
                 h('div', { className: 'aimrule-add-menu-title' }, '添加节点'),
-                ...['judge', 'calc', 'action', 'module'].map((type) =>
+                ...addableTypes.map((type) =>
                   h(
                     'button',
                     {
@@ -2720,6 +2756,19 @@ export default function AimRulePage(props) {
                       h('span', null, TYPE_META[type].hint),
                     ),
                   ),
+                ),
+                h('div', { className: 'aimrule-flow-menu-sep' }),
+                h(
+                  'button',
+                  {
+                    className: 'aimrule-add-item',
+                    onClick: () => {
+                      setAddMenu(false)
+                      setTypePanel(true)
+                    },
+                  },
+                  h('span', { className: 'aimrule-menu-glyph' }, '⚙'),
+                  '管理节点类型…',
                 ),
               )
             : null,
@@ -3063,6 +3112,11 @@ export default function AimRulePage(props) {
                 ),
                 h(
                   'button',
+                  { className: 'aimrule-flow-option', onClick: () => { setMoreMenu(false); setTypePanel(true) } },
+                  '节点类型…',
+                ),
+                h(
+                  'button',
                   { className: 'aimrule-flow-option', onClick: () => { setMoreMenu(false); setModal('export') } },
                   '导出',
                 ),
@@ -3278,7 +3332,7 @@ export default function AimRulePage(props) {
                 onContextMenu: (event) => event.preventDefault(),
               },
               h('div', { className: 'aimrule-canvas-menu-title' }, '新建节点'),
-              ...['start', 'judge', 'calc', 'action', 'end', 'module'].map((type) =>
+              ...enabledTypes.map((type) =>
                 h(
                   'button',
                   {
@@ -3459,7 +3513,7 @@ export default function AimRulePage(props) {
                                 nodes: state.nodes.map((node) => (node.id === single.id ? { ...node, type: event.target.value } : node)),
                               })),
                           },
-                          ...TYPE_ORDER.map((type) => h('option', { key: type, value: type }, TYPE_META[type].label)),
+                          ...(enabledTypes.includes(single.type) ? enabledTypes : [...enabledTypes, single.type]).map((type) => h('option', { key: type, value: type }, TYPE_META[type].label)),
                         ),
                       ),
                       h(
@@ -3756,6 +3810,83 @@ export default function AimRulePage(props) {
               { className: 'aimrule-modal-foot' },
               h('span', { className: 'aimrule-hint', style: { marginRight: 'auto' } }, '点击文件行即可设为节点来源；之后在节点或检查器里点「定位」打开对应行。'),
               h('button', { className: 'aimrule-btn', onClick: () => setSourcePicker(false) }, '完成'),
+            ),
+          ),
+        )
+      : null,
+    typePanel
+      ? h(
+          'div',
+          {
+            className: 'aimrule-overlay aimrule-type-overlay',
+            onMouseDown: (event) => {
+              if (event.target === event.currentTarget) setTypePanel(false)
+            },
+          },
+          h(
+            'div',
+            { className: 'aimrule-modal aimrule-type-modal' },
+            h(
+              'div',
+              { className: 'aimrule-modal-head' },
+              h('h2', null, '节点类型'),
+              h('button', { className: 'aimrule-btn', 'data-kind': 'ghost', onClick: () => setTypePanel(false) }, '✕'),
+            ),
+            h(
+              'div',
+              { className: 'aimrule-modal-body aimrule-type-body' },
+              h('p', { className: 'aimrule-hint' }, '默认启用核心节点；可选类型按需启用，启用后会出现在添加菜单、类型选择器和图例中。'),
+              h(
+                'div',
+                { className: 'aimrule-type-section' },
+                h('h3', null, '默认启用'),
+                ...CORE_TYPE_ORDER.map((type) => {
+                  const meta = TYPE_META[type]
+                  return h(
+                    'div',
+                    { key: type, className: 'aimrule-type-row aimrule-type-static' },
+                    h('span', { className: 'aimrule-dot', style: { background: meta.color } }),
+                    h(
+                      'div',
+                      { className: 'aimrule-type-text' },
+                      h('b', null, meta.label),
+                      h('span', null, meta.hint),
+                    ),
+                    h('span', { className: 'aimrule-type-badge' }, '始终启用'),
+                  )
+                }),
+              ),
+              h(
+                'div',
+                { className: 'aimrule-type-section' },
+                h('h3', null, '可插拔类型'),
+                ...OPTIONAL_TYPE_ORDER.map((type) => {
+                  const meta = TYPE_META[type]
+                  const active = extraTypes.includes(type)
+                  return h(
+                    'label',
+                    { key: type, className: 'aimrule-type-row', 'data-enabled': active },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: active,
+                      onChange: () => toggleExtraType(type),
+                    }),
+                    h('span', { className: 'aimrule-dot', style: { background: meta.color } }),
+                    h(
+                      'div',
+                      { className: 'aimrule-type-text' },
+                      h('b', null, meta.label),
+                      h('span', null, meta.desc || meta.hint),
+                    ),
+                  )
+                }),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'aimrule-modal-foot' },
+              h('span', { className: 'aimrule-hint', style: { marginRight: 'auto' } }, `${enabledTypes.length} 种节点已启用`),
+              h('button', { className: 'aimrule-btn', onClick: () => setTypePanel(false) }, '完成'),
             ),
           ),
         )
@@ -4255,7 +4386,7 @@ export default function AimRulePage(props) {
                 h(
                   'div',
                   { className: 'aimrule-legend' },
-                  ...TYPE_ORDER.map((type) =>
+                  ...enabledTypes.map((type) =>
                     h(
                       'div',
                       { key: type, className: 'aimrule-legend-row' },

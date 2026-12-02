@@ -366,6 +366,50 @@ const drawerDeferred = !drawerDuringDrag && selectedDuringDrag >= 2 && drawerAft
 console.log(`${drawerDeferred ? 'PASS' : 'FAIL'} multi-select scrolls at the edge and keeps the drawer closed until release`)
 if (!drawerDeferred) failed += 1
 
+/* ------------------------------------------------------ node type manager */
+
+const addMenuButton = () => container.querySelector('.aimrule-tool-add')
+const addMenuText = () => {
+  const menu = container.querySelector('.aimrule-add-menu')
+  return menu ? menu.textContent || '' : ''
+}
+await React.act(async () => {
+  addMenuButton().click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const optionalHiddenByDefault = !addMenuText().includes('数据库')
+await React.act(async () => {
+  const manage = [...container.querySelectorAll('.aimrule-add-menu button')].find((button) => (button.textContent || '').includes('管理节点类型'))
+  if (manage) manage.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const typeModal = container.querySelector('.aimrule-type-modal')
+await React.act(async () => {
+  const row = typeModal ? [...typeModal.querySelectorAll('label.aimrule-type-row')].find((item) => (item.textContent || '').includes('数据库')) : null
+  const input = row ? row.querySelector('input') : null
+  if (input) input.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+await React.act(async () => {
+  findButton('完成').click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+await React.act(async () => {
+  addMenuButton().click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const optionalShownAfterEnable = addMenuText().includes('数据库')
+await React.act(async () => {
+  const database = [...container.querySelectorAll('.aimrule-add-menu button')].find((button) => (button.textContent || '').includes('数据库'))
+  if (database) database.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const injected = container.querySelector('[data-type="database"]')
+const dbSelect = [...container.querySelectorAll('.aimrule-inspector select')].find((select) => select.value === 'database')
+const typeManagerReady = optionalHiddenByDefault && Boolean(typeModal) && optionalShownAfterEnable && Boolean(injected && dbSelect)
+console.log(`${typeManagerReady ? 'PASS' : 'FAIL'} optional node types stay off until enabled, then can be added`)
+if (!typeManagerReady) failed += 1
+
 /* ------------------------------------------------------- sidebar tab API */
 
 const definition = tabApi.aimruleTabDefinition()

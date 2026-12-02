@@ -1,6 +1,9 @@
 /* Canvas document normalization and small value helpers. */
 
-export const TYPES = new Set(['start', 'judge', 'calc', 'action', 'end', 'module'])
+export const TYPES = new Set([
+  'start', 'judge', 'calc', 'action', 'end', 'module',
+  'database', 'input', 'output', 'manual', 'manualOutput', 'preparation', 'document', 'delay', 'connector', 'note',
+])
 export const MAX_NODES = 240
 export function emptyState() {
   return {
