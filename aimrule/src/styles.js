@@ -93,6 +93,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-module-detail-text span{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:9.5px;color:var(--aim-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aimrule-module-detail-hint{margin:8px 2px 0;font-size:10px;line-height:1.5;color:var(--aim-muted)}
 @media (max-width:720px){.aimrule-module-detail{display:none}.aimrule-module-popover{width:94vw}}
+.aimrule-layout-wrap{position:relative;display:flex;align-items:center}
+.aimrule-layout-menu{width:166px;right:0;top:calc(100% + 8px)}
 .aimrule-tool-more-wrap{display:none;position:relative;align-items:center}
 .aimrule-tools-menu{position:absolute;right:0;top:calc(100% + 8px);width:190px;z-index:31;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
 .aimrule-tools-menu-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--aim-muted);padding:5px 8px 7px;font-weight:600}

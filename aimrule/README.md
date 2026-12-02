@@ -112,6 +112,10 @@ legacy Office import.
   enter it.
 - Right-click a node for copy, insert-into-main-chat, merge, or delete; right-click
   blank space to create/copy/paste.
+- Auto layout offers **vertical** (default, top-to-bottom) and **horizontal**
+  (left-to-right) from the toolbar or the More tools menu.
+- A marquee or node drag updates the selection live, but the inspector drawer
+  appears only after the mouse is released.
 - Arrow keys nudge selected nodes (Shift = 10px); ⌘Z / ⇧⌘Z undo/redo; Esc closes
   an overlay or goes up one module level.
 
@@ -263,6 +267,9 @@ PDF / 旧版 Office 时需要。
 - 鼠标移到画布左右边缘会自动横向滚动；内容宽于视口时底部出现可拖动的横向滚动条。
 - 拖节点移动；拖右侧端点连线；双击模块进入内部。
 - 右键节点：复制、插入主对话、合并模块、删除；右键空白：新建/复制/粘贴。
+- 自动布局提供 **纵向**（默认，自上而下）和 **横向**（从左到右），在工具条或
+  「更多工具」菜单里选择。
+- 框选或拖动节点时，选中状态实时更新，但检查器抽屉在松开鼠标后才出现。
 - 方向键微调（Shift = 10px）；⌘Z / ⇧⌘Z 撤销重做；Esc 关闭浮层或返回上一层模块。
 
 ### 画布历史与模块

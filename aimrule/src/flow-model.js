@@ -37,7 +37,7 @@ export function scopeEdges(doc, scope) {
   return doc.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target))
 }
 
-export function computeLayout(nodes, edges) {
+export function computeLayout(nodes, edges, direction) {
   const indeg = new Map(nodes.map((node) => [node.id, 0]))
   for (const edge of edges) {
     if (indeg.has(edge.target)) indeg.set(edge.target, indeg.get(edge.target) + 1)
@@ -62,14 +62,24 @@ export function computeLayout(nodes, edges) {
     if (!columns.has(level)) columns.set(level, [])
     columns.get(level).push(node)
   }
+  const vertical = direction !== 'horizontal'
   const result = new Map()
   for (const [level, list] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
-    list.forEach((node, index) => result.set(node.id, { x: 80 + level * 320, y: 70 + index * 132 }))
+    list.forEach((node, index) => {
+      // Vertical (default) flows top-to-bottom and spreads siblings across the
+      // row; horizontal keeps the classic left-to-right flow.
+      result.set(
+        node.id,
+        vertical
+          ? { x: 80 + index * 300, y: 70 + level * 150 }
+          : { x: 80 + level * 320, y: 70 + index * 132 },
+      )
+    })
   }
   return result
 }
 
-export function layoutState(doc) {
+export function layoutState(doc, direction = 'vertical') {
   const nodes = doc.nodes.map((node) => ({ ...node }))
   const scopes = [null, ...nodes.filter((node) => node.type === 'module').map((node) => node.id)]
   for (const scope of scopes) {
@@ -77,7 +87,7 @@ export function layoutState(doc) {
     if (inScope.length === 0) continue
     const ids = new Set(inScope.map((node) => node.id))
     const edges = doc.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target))
-    const positions = computeLayout(inScope, edges)
+    const positions = computeLayout(inScope, edges, direction)
     for (const node of inScope) {
       const position = positions.get(node.id)
       if (position) node.pos = position

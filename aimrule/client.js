@@ -64,7 +64,7 @@
   function scopeNodes(doc, scope) {
     return doc.nodes.filter((node) => scopeOf(node) === (scope || null));
   }
-  function computeLayout(nodes, edges) {
+  function computeLayout(nodes, edges, direction) {
     const indeg = new Map(nodes.map((node) => [node.id, 0]));
     for (const edge of edges) {
       if (indeg.has(edge.target)) indeg.set(edge.target, indeg.get(edge.target) + 1);
@@ -89,13 +89,19 @@
       if (!columns.has(level)) columns.set(level, []);
       columns.get(level).push(node);
     }
+    const vertical = direction !== "horizontal";
     const result = /* @__PURE__ */ new Map();
     for (const [level, list] of [...columns.entries()].sort((a, b) => a[0] - b[0])) {
-      list.forEach((node, index) => result.set(node.id, { x: 80 + level * 320, y: 70 + index * 132 }));
+      list.forEach((node, index) => {
+        result.set(
+          node.id,
+          vertical ? { x: 80 + index * 300, y: 70 + level * 150 } : { x: 80 + level * 320, y: 70 + index * 132 }
+        );
+      });
     }
     return result;
   }
-  function layoutState(doc) {
+  function layoutState(doc, direction = "vertical") {
     const nodes = doc.nodes.map((node) => ({ ...node }));
     const scopes = [null, ...nodes.filter((node) => node.type === "module").map((node) => node.id)];
     for (const scope of scopes) {
@@ -103,7 +109,7 @@
       if (inScope.length === 0) continue;
       const ids = new Set(inScope.map((node) => node.id));
       const edges = doc.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target));
-      const positions = computeLayout(inScope, edges);
+      const positions = computeLayout(inScope, edges, direction);
       for (const node of inScope) {
         const position = positions.get(node.id);
         if (position) node.pos = position;
@@ -391,6 +397,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-module-detail-text span{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:9.5px;color:var(--aim-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aimrule-module-detail-hint{margin:8px 2px 0;font-size:10px;line-height:1.5;color:var(--aim-muted)}
 @media (max-width:720px){.aimrule-module-detail{display:none}.aimrule-module-popover{width:94vw}}
+.aimrule-layout-wrap{position:relative;display:flex;align-items:center}
+.aimrule-layout-menu{width:166px;right:0;top:calc(100% + 8px)}
 .aimrule-tool-more-wrap{display:none;position:relative;align-items:center}
 .aimrule-tools-menu{position:absolute;right:0;top:calc(100% + 8px);width:190px;z-index:31;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
 .aimrule-tools-menu-title{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--aim-muted);padding:5px 8px 7px;font-weight:600}
@@ -2085,6 +2093,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [draggingModule, setDraggingModule] = useState(null);
     const [modulePanel, setModulePanel] = useState(false);
     const [toolsMenu, setToolsMenu] = useState(false);
+    const [layoutMenu, setLayoutMenu] = useState(false);
     const [moduleFilter, setModuleFilter] = useState("");
     const [modulePreviewKey, setModulePreviewKey] = useState("");
     const recentStorageKey = `aimrule.recentModules:${project || "global"}`;
@@ -2114,6 +2123,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [toast, setToast] = useState(null);
     const [syncState, setSyncState] = useState("loading");
     const [marquee, setMarquee] = useState(null);
+    const [selecting, setSelecting] = useState(false);
     const [pendingEdge, setPendingEdge] = useState(null);
     const [connectTarget, setConnectTarget] = useState(null);
     const [panning, setPanning] = useState(false);
@@ -2763,6 +2773,19 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       if (pastRef.current.length > 80) pastRef.current.shift();
       futureRef.current = [];
     }, []);
+    const applyLayout = useCallback(
+      (direction) => {
+        const current2 = docRef.current;
+        if (!current2) return;
+        pushHistoryOnce();
+        applyDoc(layoutState(current2, direction), { history: false });
+        setLayoutMenu(false);
+        setToolsMenu(false);
+        setTimeout(() => fitView({ minScale: 0.5 }), 40);
+        notify(direction === "horizontal" ? "\u5DF2\u5207\u6362\u4E3A\u6A2A\u5411\u5E03\u5C40" : "\u5DF2\u5207\u6362\u4E3A\u7EB5\u5411\u5E03\u5C40\uFF08\u9ED8\u8BA4\uFF09");
+      },
+      [applyDoc, fitView, notify, pushHistoryOnce]
+    );
     const moveNodes = useCallback((ids, deltaX, deltaY, origins) => {
       const current2 = docRef.current;
       if (!current2) return;
@@ -2811,6 +2834,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = ids;
         }
         setSelectedEdge(null);
+        setSelecting(true);
         const start = toWorld(event.clientX, event.clientY);
         const origins = {};
         for (const item of current2.nodes) if (ids.includes(item.id)) origins[item.id] = { ...posOf(item) };
@@ -2847,6 +2871,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const onMove = (moveEvent) => track(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
           interactionRef.current = null;
+          setSelecting(false);
           stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
@@ -2980,6 +3005,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = [];
         }
         setSelectedEdge(null);
+        setSelecting(true);
         interactionRef.current = { type: "marquee" };
         const baseSelection = additive ? selectionRef.current : [];
         const onMove = (moveEvent) => {
@@ -3007,6 +3033,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         };
         const onUp = () => {
           interactionRef.current = null;
+          setSelecting(false);
           setMarquee(null);
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
@@ -3711,7 +3738,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           return;
         }
         if (event.key.startsWith("Arrow") && selectionRef.current.length > 0) {
-          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu) return;
+          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu || layoutMenu) return;
           event.preventDefault();
           const step = event.shiftKey ? 10 : 1;
           nudgeSelection(
@@ -3722,7 +3749,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         }
         if (event.key === "Escape") {
           const hadOverlay = Boolean(
-            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || sourcePicker
+            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || sourcePicker || layoutMenu
           );
           setSelection([]);
           setSelectedEdge(null);
@@ -3732,6 +3759,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           setSourcePicker(false);
           setModulePanel(false);
           setToolsMenu(false);
+          setLayoutMenu(false);
           setFlowMenu(false);
           setMoreMenu(false);
           setAddMenu(false);
@@ -3766,7 +3794,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
       };
-    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo]);
+    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo]);
     const workspaceTree = useMemo(
       () => filterWorkspaceTree(buildWorkspaceTree(workspaceEntries), workspaceFilter),
       [workspaceEntries, workspaceFilter]
@@ -4255,18 +4283,33 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             ),
             h("span", { className: "aimrule-bar-sep aimrule-tool-secondary-sep" }),
             h(
-              "button",
-              {
-                className: "aimrule-btn aimrule-tool-secondary",
-                title: "\u81EA\u52A8\u5E03\u5C40",
-                "aria-label": "\u81EA\u52A8\u5E03\u5C40",
-                onClick: () => {
-                  pushHistoryOnce();
-                  applyDoc(layoutState(docRef.current), { history: false });
-                  setTimeout(fitView, 30);
-                }
-              },
-              "\u25A6"
+              "div",
+              { className: "aimrule-layout-wrap" },
+              h(
+                "button",
+                {
+                  className: "aimrule-btn aimrule-tool-secondary",
+                  title: "\u81EA\u52A8\u5E03\u5C40\uFF08\u9ED8\u8BA4\u7EB5\u5411\uFF09",
+                  "aria-label": "\u81EA\u52A8\u5E03\u5C40",
+                  "aria-haspopup": "menu",
+                  "aria-expanded": layoutMenu,
+                  onClick: () => setLayoutMenu((open) => !open)
+                },
+                "\u25A6"
+              ),
+              layoutMenu ? h(
+                "div",
+                { className: "aimrule-tools-menu aimrule-layout-menu" },
+                h("div", { className: "aimrule-tools-menu-title" }, "\u81EA\u52A8\u5E03\u5C40"),
+                h(
+                  "button",
+                  { className: "aimrule-flow-option", onClick: () => applyLayout("vertical") },
+                  "\u7EB5\u5411\u5E03\u5C40",
+                  h("span", { className: "aimrule-flow-option-meta" }, "\u9ED8\u8BA4")
+                ),
+                h("button", { className: "aimrule-flow-option", onClick: () => applyLayout("horizontal") }, "\u6A2A\u5411\u5E03\u5C40")
+              ) : null,
+              layoutMenu ? h("div", { className: "aimrule-flow-mask", onClick: () => setLayoutMenu(false) }) : null
             ),
             h("span", { className: "aimrule-bar-sep aimrule-tool-secondary-sep" }),
             h("button", { className: "aimrule-btn aimrule-tool-secondary", onClick: () => zoomBy(1 / 1.2), title: "\u7F29\u5C0F" }, "\u2212"),
@@ -4445,17 +4488,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 h("div", { className: "aimrule-flow-menu-sep" }),
                 h(
                   "button",
-                  {
-                    className: "aimrule-flow-option",
-                    onClick: () => {
-                      setToolsMenu(false);
-                      pushHistoryOnce();
-                      applyDoc(layoutState(docRef.current), { history: false });
-                      setTimeout(fitView, 30);
-                    }
-                  },
-                  "\u81EA\u52A8\u5E03\u5C40"
+                  { className: "aimrule-flow-option", onClick: () => applyLayout("vertical") },
+                  "\u7EB5\u5411\u5E03\u5C40",
+                  h("span", { className: "aimrule-flow-option-meta" }, "\u9ED8\u8BA4")
                 ),
+                h("button", { className: "aimrule-flow-option", onClick: () => applyLayout("horizontal") }, "\u6A2A\u5411\u5E03\u5C40"),
                 h("div", { className: "aimrule-flow-menu-sep" }),
                 h(
                   "button",
@@ -4821,7 +4858,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             )
           ) : null
         ),
-        single || selectedEdgeObj || selection.length > 1 ? h(
+        (single || selectedEdgeObj || selection.length > 1) && !selecting ? h(
           "aside",
           { className: "aimrule-inspector" },
           h(

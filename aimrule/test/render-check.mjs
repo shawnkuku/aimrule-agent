@@ -276,6 +276,65 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 
+/* ---------------------------------------------------- layout directions */
+
+const layoutButton = () => container.querySelector('.aimrule-layout-wrap button')
+const nodeBox = (id) => {
+  const element = container.querySelector(`[data-node-id="${id}"]`)
+  return element ? { left: parseFloat(element.style.left), top: parseFloat(element.style.top) } : null
+}
+await React.act(async () => {
+  layoutButton().click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const layoutMenu = container.querySelector('.aimrule-layout-menu')
+await React.act(async () => {
+  const vertical = layoutMenu ? [...layoutMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('纵向布局')) : null
+  if (vertical) vertical.click()
+  await new Promise((resolve) => setTimeout(resolve, 80))
+})
+const startBox = nodeBox('n1')
+const secondBox = nodeBox('n2')
+const verticalLayout = Boolean(startBox && secondBox && startBox.left === secondBox.left && secondBox.top > startBox.top)
+console.log(`${verticalLayout ? 'PASS' : 'FAIL'} vertical layout stacks the flow top-to-bottom`)
+if (!verticalLayout) failed += 1
+
+await React.act(async () => {
+  layoutButton().click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+await React.act(async () => {
+  const horizontal = [...container.querySelectorAll('.aimrule-layout-menu button')].find((button) => (button.textContent || '').includes('横向布局'))
+  if (horizontal) horizontal.click()
+  await new Promise((resolve) => setTimeout(resolve, 80))
+})
+const startBoxH = nodeBox('n1')
+const secondBoxH = nodeBox('n2')
+const horizontalLayout = Boolean(startBoxH && secondBoxH && startBoxH.top === secondBoxH.top && secondBoxH.left > startBoxH.left)
+console.log(`${horizontalLayout ? 'PASS' : 'FAIL'} horizontal layout keeps the flow left-to-right`)
+if (!horizontalLayout) failed += 1
+
+/* --------------------------------------------- drawer waits for release */
+
+await React.act(async () => {
+  const fit = [...container.querySelectorAll('button')].find((button) => (button.textContent || '').trim() === '⤢')
+  if (fit) fit.click()
+  await new Promise((resolve) => setTimeout(resolve, 40))
+  stageEl.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 2, clientY: 2 }))
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 520, clientY: 360 }))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+const drawerDuringDrag = Boolean(container.querySelector('.aimrule-inspector'))
+const selectedDuringDrag = container.querySelectorAll('.aimrule-node[data-selected="true"]').length
+await React.act(async () => {
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+const drawerAfterRelease = Boolean(container.querySelector('.aimrule-inspector'))
+const drawerDeferred = !drawerDuringDrag && selectedDuringDrag >= 2 && drawerAfterRelease
+console.log(`${drawerDeferred ? 'PASS' : 'FAIL'} multi-select keeps the drawer closed until mouse release`)
+if (!drawerDeferred) failed += 1
+
 /* ------------------------------------------------------- sidebar tab API */
 
 const definition = tabApi.aimruleTabDefinition()
@@ -440,6 +499,11 @@ const sourceOpened = openedSources[0] && openedSources[0].file === 'src/policy.t
 console.log(`${sourceOpened ? 'PASS' : 'FAIL'} clicking a node source link opens the file at its line`)
 if (!sourceOpened) failed += 1
 
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 2, clientY: 2 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
 await React.act(async () => {
   const card = container.querySelector('[data-node-id="n2"]')
   card.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))

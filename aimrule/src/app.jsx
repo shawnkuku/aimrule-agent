@@ -277,6 +277,7 @@ export default function AimRulePage(props) {
   const [draggingModule, setDraggingModule] = useState(null)
   const [modulePanel, setModulePanel] = useState(false)
   const [toolsMenu, setToolsMenu] = useState(false)
+  const [layoutMenu, setLayoutMenu] = useState(false)
   const [moduleFilter, setModuleFilter] = useState('')
   const [modulePreviewKey, setModulePreviewKey] = useState('')
   const recentStorageKey = `aimrule.recentModules:${project || 'global'}`
@@ -306,6 +307,7 @@ export default function AimRulePage(props) {
   const [toast, setToast] = useState(null)
   const [syncState, setSyncState] = useState('loading')
   const [marquee, setMarquee] = useState(null)
+  const [selecting, setSelecting] = useState(false)
   const [pendingEdge, setPendingEdge] = useState(null)
   const [connectTarget, setConnectTarget] = useState(null)
   const [panning, setPanning] = useState(false)
@@ -1030,6 +1032,20 @@ export default function AimRulePage(props) {
     futureRef.current = []
   }, [])
 
+  const applyLayout = useCallback(
+    (direction) => {
+      const current = docRef.current
+      if (!current) return
+      pushHistoryOnce()
+      applyDoc(layoutState(current, direction), { history: false })
+      setLayoutMenu(false)
+      setToolsMenu(false)
+      setTimeout(() => fitView({ minScale: 0.5 }), 40)
+      notify(direction === 'horizontal' ? '已切换为横向布局' : '已切换为纵向布局（默认）')
+    },
+    [applyDoc, fitView, notify, pushHistoryOnce],
+  )
+
   const moveNodes = useCallback((ids, deltaX, deltaY, origins) => {
     const current = docRef.current
     if (!current) return
@@ -1080,6 +1096,7 @@ export default function AimRulePage(props) {
         selectionRef.current = ids
       }
       setSelectedEdge(null)
+      setSelecting(true)
       const start = toWorld(event.clientX, event.clientY)
       const origins = {}
       for (const item of current.nodes) if (ids.includes(item.id)) origins[item.id] = { ...posOf(item) }
@@ -1116,6 +1133,7 @@ export default function AimRulePage(props) {
       const onMove = (moveEvent) => track(moveEvent.clientX, moveEvent.clientY)
       const onUp = () => {
         interactionRef.current = null
+        setSelecting(false)
         stopEdgeScroll()
         window.removeEventListener('mousemove', onMove)
         window.removeEventListener('mouseup', onUp)
@@ -1264,6 +1282,7 @@ export default function AimRulePage(props) {
         selectionRef.current = []
       }
       setSelectedEdge(null)
+      setSelecting(true)
       interactionRef.current = { type: 'marquee' }
       const baseSelection = additive ? selectionRef.current : []
       const onMove = (moveEvent) => {
@@ -1293,6 +1312,7 @@ export default function AimRulePage(props) {
       }
       const onUp = () => {
         interactionRef.current = null
+        setSelecting(false)
         setMarquee(null)
         window.removeEventListener('mousemove', onMove)
         window.removeEventListener('mouseup', onUp)
@@ -2059,7 +2079,7 @@ export default function AimRulePage(props) {
         return
       }
       if (event.key.startsWith('Arrow') && selectionRef.current.length > 0) {
-        if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu) return
+        if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu || layoutMenu) return
         event.preventDefault()
         const step = event.shiftKey ? 10 : 1
         nudgeSelection(
@@ -2078,7 +2098,8 @@ export default function AimRulePage(props) {
             addMenu ||
             canvasMenu ||
             nodeMenu ||
-            sourcePicker,
+            sourcePicker ||
+            layoutMenu,
         )
         setSelection([])
         setSelectedEdge(null)
@@ -2088,6 +2109,7 @@ export default function AimRulePage(props) {
         setSourcePicker(false)
         setModulePanel(false)
         setToolsMenu(false)
+        setLayoutMenu(false)
         setFlowMenu(false)
         setMoreMenu(false)
         setAddMenu(false)
@@ -2122,7 +2144,7 @@ export default function AimRulePage(props) {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo])
+  }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, layoutMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo])
 
   /* -------------------------------------------------------------- derived */
 
@@ -2650,18 +2672,35 @@ export default function AimRulePage(props) {
           ),
           h('span', { className: 'aimrule-bar-sep aimrule-tool-secondary-sep' }),
           h(
-            'button',
-            {
-              className: 'aimrule-btn aimrule-tool-secondary',
-              title: '自动布局',
-              'aria-label': '自动布局',
-              onClick: () => {
-                pushHistoryOnce()
-                applyDoc(layoutState(docRef.current), { history: false })
-                setTimeout(fitView, 30)
+            'div',
+            { className: 'aimrule-layout-wrap' },
+            h(
+              'button',
+              {
+                className: 'aimrule-btn aimrule-tool-secondary',
+                title: '自动布局（默认纵向）',
+                'aria-label': '自动布局',
+                'aria-haspopup': 'menu',
+                'aria-expanded': layoutMenu,
+                onClick: () => setLayoutMenu((open) => !open),
               },
-            },
-            '▦',
+              '▦',
+            ),
+            layoutMenu
+              ? h(
+                  'div',
+                  { className: 'aimrule-tools-menu aimrule-layout-menu' },
+                  h('div', { className: 'aimrule-tools-menu-title' }, '自动布局'),
+                  h(
+                    'button',
+                    { className: 'aimrule-flow-option', onClick: () => applyLayout('vertical') },
+                    '纵向布局',
+                    h('span', { className: 'aimrule-flow-option-meta' }, '默认'),
+                  ),
+                  h('button', { className: 'aimrule-flow-option', onClick: () => applyLayout('horizontal') }, '横向布局'),
+                )
+              : null,
+            layoutMenu ? h('div', { className: 'aimrule-flow-mask', onClick: () => setLayoutMenu(false) }) : null,
           ),
           h('span', { className: 'aimrule-bar-sep aimrule-tool-secondary-sep' }),
           h('button', { className: 'aimrule-btn aimrule-tool-secondary', onClick: () => zoomBy(1 / 1.2), title: '缩小' }, '−'),
@@ -2855,17 +2894,11 @@ export default function AimRulePage(props) {
                   h('div', { className: 'aimrule-flow-menu-sep' }),
                   h(
                     'button',
-                    {
-                      className: 'aimrule-flow-option',
-                      onClick: () => {
-                        setToolsMenu(false)
-                        pushHistoryOnce()
-                        applyDoc(layoutState(docRef.current), { history: false })
-                        setTimeout(fitView, 30)
-                      },
-                    },
-                    '自动布局',
+                    { className: 'aimrule-flow-option', onClick: () => applyLayout('vertical') },
+                    '纵向布局',
+                    h('span', { className: 'aimrule-flow-option-meta' }, '默认'),
                   ),
+                  h('button', { className: 'aimrule-flow-option', onClick: () => applyLayout('horizontal') }, '横向布局'),
                   h('div', { className: 'aimrule-flow-menu-sep' }),
                   h(
                     'button',
@@ -3247,7 +3280,7 @@ export default function AimRulePage(props) {
             )
           : null,
       ),
-      (single || selectedEdgeObj || selection.length > 1)
+      (single || selectedEdgeObj || selection.length > 1) && !selecting
         ? h(
             'aside',
             { className: 'aimrule-inspector' },
