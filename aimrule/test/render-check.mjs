@@ -265,10 +265,14 @@ const thumb = container.querySelector('.aimrule-hscroll-thumb')
 const transformBefore = container.querySelector('.aimrule-world').style.transform
 await React.act(async () => {
   stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
-  await new Promise((resolve) => setTimeout(resolve, 120))
+  await new Promise((resolve) => setTimeout(resolve, 300))
+})
+const transformEarly = container.querySelector('.aimrule-world').style.transform
+await React.act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 900))
 })
 const transformAfter = container.querySelector('.aimrule-world').style.transform
-const edgeScrolled = Boolean(scrollbar && thumb) && transformAfter !== transformBefore
+const edgeScrolled = Boolean(scrollbar && thumb) && transformEarly === transformBefore && transformAfter !== transformBefore
 console.log(`${edgeScrolled ? 'PASS' : 'FAIL'} hovering the canvas edge scrolls horizontally and shows a scrollbar`)
 if (!edgeScrolled) failed += 1
 await React.act(async () => {
@@ -327,7 +331,7 @@ const verticalBar = container.querySelector('.aimrule-vscroll')
 const transformBeforeVertical = container.querySelector('.aimrule-world').style.transform
 await React.act(async () => {
   stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 416 }))
-  await new Promise((resolve) => setTimeout(resolve, 120))
+  await new Promise((resolve) => setTimeout(resolve, 1150))
 })
 const transformAfterVertical = container.querySelector('.aimrule-world').style.transform
 const verticalScrolled = Boolean(verticalBar) && transformAfterVertical !== transformBeforeVertical
@@ -353,7 +357,7 @@ const selectedDuringDrag = container.querySelectorAll('.aimrule-node[data-select
 const transformBeforeMarqueeScroll = container.querySelector('.aimrule-world').style.transform
 await React.act(async () => {
   stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
-  await new Promise((resolve) => setTimeout(resolve, 120))
+  await new Promise((resolve) => setTimeout(resolve, 1150))
 })
 const transformAfterMarqueeScroll = container.querySelector('.aimrule-world').style.transform
 const marqueeScrolled = transformAfterMarqueeScroll !== transformBeforeMarqueeScroll

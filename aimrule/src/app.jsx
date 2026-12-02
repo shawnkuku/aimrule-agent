@@ -21,6 +21,25 @@ function readExtraNodeTypes() {
   }
 }
 
+/** How long the pointer must rest in an edge zone before auto-scroll starts. */
+const EDGE_DWELL_MS = 1000
+
+function nowMs() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
+}
+
+/** Which canvas edge zone a pointer is in, or an empty string outside every edge. */
+function edgeZoneAt(rect, clientX, clientY) {
+  const x = clientX - rect.left
+  const y = clientY - rect.top
+  if (x < 0 || x > rect.width || y < 0 || y > rect.height) return ''
+  const edgeX = Math.min(64, rect.width * 0.16)
+  const edgeY = Math.min(64, rect.height * 0.16)
+  const vertical = x < edgeX ? 'left' : x > rect.width - edgeX ? 'right' : ''
+  const horizontal = y < edgeY ? 'top' : y > rect.height - edgeY ? 'bottom' : ''
+  return [vertical, horizontal].filter(Boolean).join('-')
+}
+
 /** Lay out missing positions and recover file/line from `path:line` quotes. */
 function prepareDocument(state) {
   if (!state) return state
@@ -361,6 +380,8 @@ export default function AimRulePage(props) {
   const focusRef = useRef(focusId)
   const edgePointerRef = useRef(null)
   const edgeRafRef = useRef(0)
+  const edgeZoneRef = useRef('')
+  const edgeSinceRef = useRef(0)
   const interactionRef = useRef(null)
   const contentBoundsRef = useRef(null)
   const scrollbarDragRef = useRef(false)
@@ -780,6 +801,8 @@ export default function AimRulePage(props) {
 
   const stopEdgeScroll = useCallback(() => {
     edgePointerRef.current = null
+    edgeZoneRef.current = ''
+    edgeSinceRef.current = 0
     if (edgeRafRef.current) {
       cancelFrame(edgeRafRef.current)
       edgeRafRef.current = 0
@@ -811,8 +834,17 @@ export default function AimRulePage(props) {
     if (!rect.width || !rect.height) return
     const x = pointer.clientX - rect.left
     const y = pointer.clientY - rect.top
-    if (x < 0 || x > rect.width || y < 0 || y > rect.height) {
+    const zone = edgeZoneAt(rect, pointer.clientX, pointer.clientY)
+    if (!zone) {
       stopEdgeScroll()
+      return
+    }
+    if (zone !== edgeZoneRef.current) {
+      edgeZoneRef.current = zone
+      edgeSinceRef.current = nowMs()
+    }
+    if (nowMs() - edgeSinceRef.current < EDGE_DWELL_MS) {
+      edgeRafRef.current = requestFrame(edgeScrollTick)
       return
     }
     const edgeX = Math.min(64, rect.width * 0.16)
@@ -862,10 +894,21 @@ export default function AimRulePage(props) {
       if (interaction && interaction.type !== 'node' && interaction.type !== 'marquee') return
       if (event.target && event.target.closest && event.target.closest('.aimrule-hscroll, .aimrule-vscroll')) return
       if (!canvasScrollRef.current) return
+      const stage = stageRef.current
+      if (!stage) return
+      const zone = edgeZoneAt(stage.getBoundingClientRect(), event.clientX, event.clientY)
+      if (!zone) {
+        stopEdgeScroll()
+        return
+      }
+      if (zone !== edgeZoneRef.current) {
+        edgeZoneRef.current = zone
+        edgeSinceRef.current = nowMs()
+      }
       edgePointerRef.current = { clientX: event.clientX, clientY: event.clientY }
       if (!edgeRafRef.current) edgeRafRef.current = requestFrame(edgeScrollTick)
     },
-    [edgeScrollTick, panning],
+    [edgeScrollTick, panning, stopEdgeScroll],
   )
 
   const onStageMouseLeave = useCallback(() => {
