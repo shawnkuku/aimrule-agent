@@ -452,6 +452,7 @@ const definitionReady =
   definition.id === '@aimrule/dsh-plugin-flow' &&
   definition.kind === 'aimrule' &&
   definition.priority === 'extension' &&
+  definition.keepMounted === true &&
   Array.isArray(definition.guide) &&
   definition.guide.length === 1 &&
   definition.guide[0].title() === '业务规则流程图'

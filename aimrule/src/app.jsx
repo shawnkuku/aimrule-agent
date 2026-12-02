@@ -4494,6 +4494,9 @@ export function aimruleTabDefinition() {
     id: AIMRULE_TAB_ID,
     kind: AIMRULE_TAB_KIND,
     priority: 'extension',
+    // Keep the canvas component alive when the reader visits the files page or
+    // another tab; viewport, drill-down level, and selection are local state.
+    keepMounted: true,
     title: () => '流程图',
     guide: [
       {

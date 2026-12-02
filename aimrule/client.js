@@ -6154,6 +6154,9 @@ ${content}`).join("");
       id: AIMRULE_TAB_ID,
       kind: AIMRULE_TAB_KIND,
       priority: "extension",
+      // Keep the canvas component alive when the reader visits the files page or
+      // another tab; viewport, drill-down level, and selection are local state.
+      keepMounted: true,
       title: () => "\u6D41\u7A0B\u56FE",
       guide: [
         {
