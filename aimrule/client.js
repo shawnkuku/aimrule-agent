@@ -2045,14 +2045,13 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       return [];
     }
   }
-  var EDGE_DWELL_MS = 1e3;
+  var EDGE_DWELL_MS = 500;
   function nowMs() {
     return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
   }
   function edgeZoneAt(rect, clientX, clientY) {
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    if (x < 0 || x > rect.width || y < 0 || y > rect.height) return "";
     const edgeX = Math.min(64, rect.width * 0.16);
     const edgeY = Math.min(64, rect.height * 0.16);
     const vertical = x < edgeX ? "left" : x > rect.width - edgeX ? "right" : "";
@@ -2763,19 +2762,19 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       let strengthX = 0;
       if (x < edgeX) {
         directionX = -1;
-        strengthX = 1 - x / edgeX;
+        strengthX = Math.max(0, Math.min(1, 1 - x / edgeX));
       } else if (x > rect.width - edgeX) {
         directionX = 1;
-        strengthX = 1 - (rect.width - x) / edgeX;
+        strengthX = Math.max(0, Math.min(1, 1 - (rect.width - x) / edgeX));
       }
       let directionY = 0;
       let strengthY = 0;
       if (y < edgeY) {
         directionY = -1;
-        strengthY = 1 - y / edgeY;
+        strengthY = Math.max(0, Math.min(1, 1 - y / edgeY));
       } else if (y > rect.height - edgeY) {
         directionY = 1;
-        strengthY = 1 - (rect.height - y) / edgeY;
+        strengthY = Math.max(0, Math.min(1, 1 - (rect.height - y) / edgeY));
       }
       if (directionX === 0 && directionY === 0) return;
       const k = viewRef.current.k;
@@ -2793,34 +2792,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       };
       viewRef.current = next;
       setView(next);
-      if (interactionRef.current && typeof interactionRef.current.tick === "function") interactionRef.current.tick();
       edgeRafRef.current = requestFrame(edgeScrollTick);
-    }, [stopEdgeScroll]);
-    const onStageMouseMove = useCallback(
-      (event) => {
-        if (panning || scrollbarDragRef.current) return;
-        const interaction = interactionRef.current;
-        if (interaction && interaction.type !== "node" && interaction.type !== "marquee") return;
-        if (event.target && event.target.closest && event.target.closest(".aimrule-hscroll, .aimrule-vscroll")) return;
-        if (!canvasScrollRef.current) return;
-        const stage = stageRef.current;
-        if (!stage) return;
-        const zone = edgeZoneAt(stage.getBoundingClientRect(), event.clientX, event.clientY);
-        if (!zone) {
-          stopEdgeScroll();
-          return;
-        }
-        if (zone !== edgeZoneRef.current) {
-          edgeZoneRef.current = zone;
-          edgeSinceRef.current = nowMs();
-        }
-        edgePointerRef.current = { clientX: event.clientX, clientY: event.clientY };
-        if (!edgeRafRef.current) edgeRafRef.current = requestFrame(edgeScrollTick);
-      },
-      [edgeScrollTick, panning, stopEdgeScroll]
-    );
-    const onStageMouseLeave = useCallback(() => {
-      stopEdgeScroll();
+      if (interactionRef.current && typeof interactionRef.current.tick === "function") interactionRef.current.tick();
     }, [stopEdgeScroll]);
     const onScrollbarDown = useCallback(
       (event, axis) => {
@@ -3288,6 +3261,16 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const compute = (clientX, clientY) => {
           last = { clientX, clientY };
           edgePointerRef.current = last;
+          const zone = canvasScrollRef.current ? edgeZoneAt(rect, clientX, clientY) : "";
+          if (zone) {
+            if (zone !== edgeZoneRef.current) {
+              edgeZoneRef.current = zone;
+              edgeSinceRef.current = nowMs();
+            }
+            if (!edgeRafRef.current) edgeRafRef.current = requestFrame(edgeScrollTick);
+          } else {
+            stopEdgeScroll();
+          }
           const viewNow = viewRef.current;
           const anchorX = startScreen.x + (viewNow.x - startView.x);
           const anchorY = startScreen.y + (viewNow.y - startView.y);
@@ -3327,7 +3310,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       },
-      [canvasTool, stopEdgeScroll, toWorld]
+      [canvasTool, edgeScrollTick, stopEdgeScroll, toWorld]
     );
     const onStageContextMenu = useCallback(
       (event) => {
@@ -4936,8 +4919,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             "data-marquee": Boolean(marquee),
             "data-tool": canvasTool,
             onMouseDown: onStageMouseDown,
-            onMouseMove: onStageMouseMove,
-            onMouseLeave: onStageMouseLeave,
             onDoubleClick: onStageDoubleClick,
             onContextMenu: onStageContextMenu,
             onDragOver: onStageDragOver,

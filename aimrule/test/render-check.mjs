@@ -264,7 +264,8 @@ const scrollbar = container.querySelector('.aimrule-hscroll')
 const thumb = container.querySelector('.aimrule-hscroll-thumb')
 const transformBefore = container.querySelector('.aimrule-world').style.transform
 await React.act(async () => {
-  stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
+  stageEl.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
   await new Promise((resolve) => setTimeout(resolve, 300))
 })
 const transformEarly = container.querySelector('.aimrule-world').style.transform
@@ -273,12 +274,21 @@ await React.act(async () => {
 })
 const transformAfter = container.querySelector('.aimrule-world').style.transform
 const edgeScrolled = Boolean(scrollbar && thumb) && transformEarly === transformBefore && transformAfter !== transformBefore
-console.log(`${edgeScrolled ? 'PASS' : 'FAIL'} hovering the canvas edge scrolls horizontally and shows a scrollbar`)
+console.log(`${edgeScrolled ? 'PASS' : 'FAIL'} multi-select at the canvas edge scrolls horizontally after the dwell`)
 if (!edgeScrolled) failed += 1
 await React.act(async () => {
-  stageEl.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, relatedTarget: window.document.body }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
+
+const transformBeforeHover = container.querySelector('.aimrule-world').style.transform
+await React.act(async () => {
+  stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 596, clientY: 200 }))
+  await new Promise((resolve) => setTimeout(resolve, 700))
+})
+const hoverScrolled = container.querySelector('.aimrule-world').style.transform !== transformBeforeHover
+console.log(`${hoverScrolled ? 'FAIL' : 'PASS'} hovering the edge alone does not scroll`)
+if (hoverScrolled) failed += 1
 
 /* ---------------------------------------------------- layout directions */
 
@@ -330,15 +340,16 @@ await React.act(async () => {
 const verticalBar = container.querySelector('.aimrule-vscroll')
 const transformBeforeVertical = container.querySelector('.aimrule-world').style.transform
 await React.act(async () => {
-  stageEl.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 416 }))
+  stageEl.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+  window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 300, clientY: 416 }))
   await new Promise((resolve) => setTimeout(resolve, 1150))
 })
 const transformAfterVertical = container.querySelector('.aimrule-world').style.transform
 const verticalScrolled = Boolean(verticalBar) && transformAfterVertical !== transformBeforeVertical
-console.log(`${verticalScrolled ? 'PASS' : 'FAIL'} top/bottom edges scroll vertically and show a vertical scrollbar`)
+console.log(`${verticalScrolled ? 'PASS' : 'FAIL'} multi-select at the bottom edge scrolls vertically after the dwell`)
 if (!verticalScrolled) failed += 1
 await React.act(async () => {
-  stageEl.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, relatedTarget: window.document.body }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 

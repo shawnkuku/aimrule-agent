@@ -105,10 +105,11 @@ legacy Office import.
 
 - Drag blank space to marquee-select; hand button or Space to pan; ⌘/Ctrl + wheel
   to zoom.
-- Rest the pointer in any canvas edge zone for about one second to auto-scroll
-  horizontally or vertically, including while marquee-selecting or dragging a
-  node. Horizontal and vertical scrollbars appear at the bottom and right when
-  the content overflows, and both can be dragged.
+- During a marquee selection, rest the pointer at or beyond any canvas edge for
+  about half a second to auto-scroll horizontally or vertically. Hovering the
+  edge or dragging a single node does not trigger edge scrolling. Horizontal and
+  vertical scrollbars appear at the bottom and right when the content overflows,
+  and both can be dragged.
 - Drag a node to move; drag its right handle to connect; double-click a module to
   enter it.
 - Right-click a node for copy, insert-into-main-chat, merge, or delete; right-click
@@ -281,8 +282,9 @@ PDF / 旧版 Office 时需要。
 ### 画布基础
 
 - 空白处拖拽框选；手形按钮或按住 Space 平移；⌘/Ctrl + 滚轮缩放。
-- 鼠标在画布任意边缘停留约 1 秒后才会自动横向/纵向滚动，框选和拖动节点时同样
-  生效；内容超出视口时底部和右侧出现可拖动的横向/纵向滚动条。
+- 只有框选多选时，鼠标在画布边缘或超出边缘停留约 0.5 秒才会自动横向/纵向滚动；
+  单纯悬停边缘或拖动单个节点不会触发。内容超出视口时底部和右侧出现可拖动的
+  横向/纵向滚动条。
 - 拖节点移动；拖右侧端点连线；双击模块进入内部。
 - 右键节点：复制、插入主对话、合并模块、删除；右键空白：新建/复制/粘贴。
 - 自动布局提供 **纵向**（默认，自上而下）和 **横向**（从左到右），在工具条或
