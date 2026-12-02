@@ -301,13 +301,56 @@ export function baseName(path) {
 }
 
 
+const SOURCE_REF_FILE_RE =
+  /^([A-Za-z0-9_@.\-\/\\]+\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|swift|scala|lua|sh|bash|zsh|sql)):([0-9]+)(?:\s*[-–~]\s*([0-9]+))?/
+
+/**
+ * Read a `path:line` / `path:start-end` prefix out of a node's source quote.
+ * Many flows were generated from code before source locations were stored, so
+ * this recovers the tab target from the quote itself.
+ */
+export function parseSourceRefLocation(text) {
+  const raw = String(text || '').trim().replace(/^[`'"]+|[`'"]+$/g, '')
+  const match = raw.match(SOURCE_REF_FILE_RE)
+  if (!match) return null
+  const file = match[1].replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+  const line = Number(match[2])
+  const endLine = Number(match[3])
+  if (!file || !Number.isFinite(line) || line <= 0) return null
+  return { file, line, endLine: Number.isFinite(endLine) && endLine > line ? endLine : line }
+}
+
+/** Fill missing node file/line fields from a `path:line` source quote. */
+export function applySourceLocations(doc) {
+  if (!doc || !Array.isArray(doc.nodes)) return doc
+  let changed = false
+  const nodes = doc.nodes.map((node) => {
+    const data = node && node.data
+    if (!data || data.file || !data.sourceRef) return node
+    const parsed = parseSourceRefLocation(data.sourceRef)
+    if (!parsed) return node
+    changed = true
+    return { ...node, data: { ...data, ...parsed } }
+  })
+  return changed ? { ...doc, nodes } : doc
+}
+
 /** A node's code/doc location when one is recorded. */
 export function sourceLocationOf(node) {
   const data = (node && node.data) || {}
-  const file = String(data.file || '').trim()
-  const line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0
+  let file = String(data.file || '').trim()
+  let line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0
+  let endLine = Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line
+  if (!file && data.sourceRef) {
+    const parsed = parseSourceRefLocation(data.sourceRef)
+    if (parsed) {
+      file = parsed.file
+      line = parsed.line
+      endLine = parsed.endLine
+    }
+  }
   if (!file) return null
-  return { file, line, endLine: Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line }
+  return { file, line, endLine }
 }
 
 /**

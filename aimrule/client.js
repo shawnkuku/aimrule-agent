@@ -289,12 +289,45 @@
   function baseName(path) {
     return String(path || "").split("/").filter(Boolean).pop() || "\u9879\u76EE";
   }
+  var SOURCE_REF_FILE_RE = /^([A-Za-z0-9_@.\-\/\\]+\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|swift|scala|lua|sh|bash|zsh|sql)):([0-9]+)(?:\s*[-–~]\s*([0-9]+))?/;
+  function parseSourceRefLocation(text) {
+    const raw = String(text || "").trim().replace(/^[`'"]+|[`'"]+$/g, "");
+    const match = raw.match(SOURCE_REF_FILE_RE);
+    if (!match) return null;
+    const file = match[1].replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
+    const line = Number(match[2]);
+    const endLine = Number(match[3]);
+    if (!file || !Number.isFinite(line) || line <= 0) return null;
+    return { file, line, endLine: Number.isFinite(endLine) && endLine > line ? endLine : line };
+  }
+  function applySourceLocations(doc) {
+    if (!doc || !Array.isArray(doc.nodes)) return doc;
+    let changed = false;
+    const nodes = doc.nodes.map((node) => {
+      const data = node && node.data;
+      if (!data || data.file || !data.sourceRef) return node;
+      const parsed = parseSourceRefLocation(data.sourceRef);
+      if (!parsed) return node;
+      changed = true;
+      return { ...node, data: { ...data, ...parsed } };
+    });
+    return changed ? { ...doc, nodes } : doc;
+  }
   function sourceLocationOf(node) {
     const data = node && node.data || {};
-    const file = String(data.file || "").trim();
-    const line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0;
+    let file = String(data.file || "").trim();
+    let line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0;
+    let endLine = Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line;
+    if (!file && data.sourceRef) {
+      const parsed = parseSourceRefLocation(data.sourceRef);
+      if (parsed) {
+        file = parsed.file;
+        line = parsed.line;
+        endLine = parsed.endLine;
+      }
+    }
     if (!file) return null;
-    return { file, line, endLine: Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line };
+    return { file, line, endLine };
   }
   function workspaceFileAddress(sessionId, path) {
     const encode = (segment) => encodeURIComponent(segment).replace(/%3A/gi, ":");
@@ -1881,6 +1914,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
   }
 
   // src/app.jsx
+  function prepareDocument(state) {
+    if (!state) return state;
+    const next = hasMissingPositions(state) ? layoutState(state) : state;
+    return applySourceLocations(next);
+  }
   async function request(path, options) {
     const response = await fetch(path, {
       headers: { "content-type": "application/json" },
@@ -2324,7 +2362,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.nodes)) {
-              const next = hasMissingPositions(parsed) ? layoutState(parsed) : parsed;
+              const next = prepareDocument(parsed);
               if (!alive) return;
               loadedForRef.current = flowKey;
               setDoc(next);
@@ -2349,8 +2387,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       };
       request(`/aimrule/api/state${flowQuery}`, { method: "GET" }).then((data) => {
         if (!alive) return;
-        let next = data.state;
-        if (hasMissingPositions(next)) next = layoutState(next);
+        const next = prepareDocument(data.state);
         loadedForRef.current = flowKey;
         setStateDir(data.dir || "");
         if (data.warning) notify(data.warning, "error");
@@ -2405,7 +2442,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           if (!next || !Array.isArray(next.nodes)) return;
           if (savedDocRef.current !== docRef.current) return;
           if (String(next.updatedAt || "") === String(docRef.current.updatedAt || "")) return;
-          const laid = hasMissingPositions(next) ? layoutState(next) : next;
+          const laid = prepareDocument(next);
           docRef.current = laid;
           savedDocRef.current = laid;
           setDoc(laid);
@@ -3482,8 +3519,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       setError("");
       try {
         const data = await request(`/aimrule/api/state${flowQuery}`, { method: "GET" });
-        let next = data.state;
-        if (hasMissingPositions(next)) next = layoutState(next);
+        const next = prepareDocument(data.state);
         loadedForRef.current = flowKey;
         savedDocRef.current = next;
         docRef.current = next;

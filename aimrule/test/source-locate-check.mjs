@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { lineAt, locateNodeSources, normalizeSourcePath } from '../host/source-locate.js'
+import { applySourceLocations, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
 
 assert.equal(lineAt('a\nb\nc', 4), 3)
 assert.equal(normalizeSourcePath('./src\\a.ts'), 'src/a.ts')
@@ -44,4 +45,18 @@ assert.equal(nodes[5].data.line, 4, 'an author-entered line survives')
 const short = [{ id: 'n7', data: { sourceRef: 'x', file: 'src/a.ts' } }]
 assert.equal(locateNodeSources(short, files), 0)
 
+const parsed = parseSourceRefLocation('HR.Web.Repository/StaffInfoManagement/BasicLogicManagement/StaffInfoUnit.cs:4361-4789')
+assert.deepEqual(parsed, { file: 'HR.Web.Repository/StaffInfoManagement/BasicLogicManagement/StaffInfoUnit.cs', line: 4361, endLine: 4789 })
+assert.equal(parseSourceRefLocation('规则 1'), null)
+const hydrated = applySourceLocations({
+  nodes: [
+    { id: 'n1', data: { sourceRef: 'HR.Web.Repository/StaffInfoUnit.cs:12-14' } },
+    { id: 'n2', data: { sourceRef: '规则 2', file: 'src/a.ts', line: 3, endLine: 3 } },
+  ],
+})
+assert.deepEqual(hydrated.nodes[0].data, { sourceRef: 'HR.Web.Repository/StaffInfoUnit.cs:12-14', file: 'HR.Web.Repository/StaffInfoUnit.cs', line: 12, endLine: 14 })
+assert.equal(hydrated.nodes[1].data.file, 'src/a.ts')
+assert.deepEqual(sourceLocationOf({ data: { sourceRef: 'src/order.ts:7-9' } }), { file: 'src/order.ts', line: 7, endLine: 9 })
+
 console.log('PASS quoted source lines resolve to a file and 1-based line')
+console.log('PASS path:line source quotes hydrate existing nodes')

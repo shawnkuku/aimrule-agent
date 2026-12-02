@@ -1,11 +1,18 @@
 import { h, useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, workspaceFileAddress } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, ProjectPicker } from './components.jsx'
 
 /* ------------------------------------------------------------------ utils */
+
+/** Lay out missing positions and recover file/line from `path:line` quotes. */
+function prepareDocument(state) {
+  if (!state) return state
+  const next = hasMissingPositions(state) ? layoutState(state) : state
+  return applySourceLocations(next)
+}
 
 async function request(path, options) {
   const response = await fetch(path, {
@@ -528,7 +535,7 @@ export default function AimRulePage(props) {
         if (raw) {
           const parsed = JSON.parse(raw)
           if (parsed && Array.isArray(parsed.nodes)) {
-            const next = hasMissingPositions(parsed) ? layoutState(parsed) : parsed
+            const next = prepareDocument(parsed)
             if (!alive) return
             loadedForRef.current = flowKey
             setDoc(next)
@@ -553,8 +560,7 @@ export default function AimRulePage(props) {
     request(`/aimrule/api/state${flowQuery}`, { method: 'GET' })
       .then((data) => {
         if (!alive) return
-        let next = data.state
-        if (hasMissingPositions(next)) next = layoutState(next)
+        const next = prepareDocument(data.state)
         loadedForRef.current = flowKey
         setStateDir(data.dir || '')
         if (data.warning) notify(data.warning, 'error')
@@ -619,7 +625,7 @@ export default function AimRulePage(props) {
         if (!next || !Array.isArray(next.nodes)) return
         if (savedDocRef.current !== docRef.current) return
         if (String(next.updatedAt || '') === String(docRef.current.updatedAt || '')) return
-        const laid = hasMissingPositions(next) ? layoutState(next) : next
+        const laid = prepareDocument(next)
         docRef.current = laid
         savedDocRef.current = laid
         setDoc(laid)
@@ -1791,8 +1797,7 @@ export default function AimRulePage(props) {
     setError('')
     try {
       const data = await request(`/aimrule/api/state${flowQuery}`, { method: 'GET' })
-      let next = data.state
-      if (hasMissingPositions(next)) next = layoutState(next)
+      const next = prepareDocument(data.state)
       loadedForRef.current = flowKey
       savedDocRef.current = next
       docRef.current = next
