@@ -13,8 +13,19 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { apply, findCycle, graphIssues } from '../index.js'
+import { normalizeState } from '../host/state.js'
 
 let route
+
+const locatedState = normalizeState({
+  nodes: [{ id: 'n1', type: 'action', data: { label: '复核', file: 'src\\policy.ts', line: '12', endLine: 14 } }],
+  edges: [],
+})
+assert.equal(locatedState.nodes[0].data.file, 'src/policy.ts')
+assert.equal(locatedState.nodes[0].data.line, 12)
+assert.equal(locatedState.nodes[0].data.endLine, 14)
+console.log('PASS nodes keep a normalized file and line location')
+
 let llmEnabled = true
 const llmResponses = []
 const llm = {

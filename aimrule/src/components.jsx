@@ -1,5 +1,5 @@
 import { h, useState, useEffect, useRef, useMemo } from './react.js'
-import { TYPE_META, posOf, baseName } from './flow-model.js'
+import { TYPE_META, posOf, baseName, sourceLocationOf } from './flow-model.js'
 
 export function AimRuleIcon({ size = 16 }) {
   return h(
@@ -26,9 +26,10 @@ export function AimRuleIcon({ size = 16 }) {
   )
 }
 
-export function NodeCard({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd }) {
+export function NodeCard({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd, onOpenSource }) {
   const meta = TYPE_META[node.type] || TYPE_META.action
   const data = node.data || {}
+  const location = sourceLocationOf(node)
   return h(
     'div',
     {
@@ -54,7 +55,27 @@ export function NodeCard({ node, selected, connectTarget, childCount, onMouseDow
     node.type === 'judge' && data.condition ? h('div', { className: 'aimrule-node-line' }, 'IF ', h('b', null, data.condition)) : null,
     node.type === 'calc' && data.expr ? h('div', { className: 'aimrule-node-line' }, data.expr.includes('=') ? null : '= ', h('b', null, data.expr)) : null,
     node.type !== 'judge' && node.type !== 'calc' && data.action ? h('div', { className: 'aimrule-node-line' }, data.action) : null,
-    data.sourceRef ? h('div', { className: 'aimrule-node-src' }, '§ ', data.sourceRef) : null,
+    location
+      ? h(
+          'button',
+          {
+            type: 'button',
+            className: 'aimrule-node-src aimrule-node-src-link',
+            title: `打开 ${location.file}${location.line > 0 ? `:${location.line}` : ''}`,
+            onMouseDown: (event) => event.stopPropagation(),
+            onClick: (event) => {
+              event.stopPropagation()
+              if (typeof onOpenSource === 'function') onOpenSource(location)
+            },
+          },
+          '§ ',
+          baseName(location.file),
+          location.line > 0 ? `:${location.line}` : '',
+          h('span', { className: 'aimrule-node-src-go', 'aria-hidden': true }, '↗'),
+        )
+      : data.sourceRef
+        ? h('div', { className: 'aimrule-node-src' }, '§ ', data.sourceRef)
+        : null,
     h('div', {
       className: 'aimrule-handle',
       'data-side': 'in',

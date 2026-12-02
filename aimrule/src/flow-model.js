@@ -125,6 +125,9 @@ export function defaultData(type) {
     action: '',
     expr: '',
     sourceRef: '',
+    file: '',
+    line: 0,
+    endLine: 0,
     notes: '',
   }
 }
@@ -284,3 +287,23 @@ export function baseName(path) {
   return String(path || '').split('/').filter(Boolean).pop() || '项目'
 }
 
+
+/** A node's code/doc location when one is recorded. */
+export function sourceLocationOf(node) {
+  const data = (node && node.data) || {}
+  const file = String(data.file || '').trim()
+  const line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0
+  if (!file) return null
+  return { file, line, endLine: Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line }
+}
+
+/**
+ * The `dsh-resource://file/...` address for a workspace-relative path, encoded
+ * segment by segment like the Harness file tree does.
+ */
+export function workspaceFileAddress(sessionId, path) {
+  const encode = (segment) => encodeURIComponent(segment).replace(/%3A/gi, ':')
+  const normalized = String(path || '').replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+  const segments = normalized.split('/').map(encode).join('/')
+  return `dsh-resource://file/session/${encode(String(sessionId || ''))}/${segments}`
+}

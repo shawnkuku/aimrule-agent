@@ -3,7 +3,7 @@
  *
  * Owns the canvas document (a nested rule graph persisted under the workspace),
  * the LLM extraction/repair pipeline with structural validation and bounded
- * retries, the HTTP surface the browser panel talks to, and the agent tools.
+ * retries, the HTTP surface the browser tab talks to, and the agent tools.
  *
  * Copyright (c) 2025-2026 AimRule contributors.
  * SPDX-License-Identifier: AGPL-3.0-or-later
@@ -21,6 +21,7 @@ import { MAX_NODES, TYPES, normalizeState, str } from './host/state.js'
 export { normalizeState }
 import { StoreManager } from './host/storage.js'
 import { collectCodeSources } from './host/code-source.js'
+import { locateNodeSources } from './host/source-locate.js'
 import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
 export const name = 'aimrule'
@@ -711,7 +712,7 @@ export function apply(ctx, config = {}) {
       const text = blocks.join('\n\n')
       return { ok: true, text, chars: text.length, files: report }
     },
-    async generate({ text, instruction, mode, project, flow, kind }) {
+    async generate({ text, instruction, mode, project, flow, kind, codeFiles }) {
       const sourceText = String(text || '').slice(0, MAX_SOURCE_CHARS)
       if (sourceText.trim().length < 10) throw new Error('请提供至少 10 个字的规则文本')
       const system = kind === 'code' ? CODE_EXTRACT_SYSTEM : EXTRACT_SYSTEM
@@ -736,6 +737,16 @@ export function apply(ctx, config = {}) {
         nodes: value.nodes,
         edges: value.edges,
       })
+      // Code extraction quotes source lines; turn each quote into a file and
+      // 1-based line the sidebar file preview can navigate to.
+      if (kind === 'code' && Array.isArray(codeFiles) && codeFiles.length > 0) {
+        // Model-provided line numbers are guesses; recover them from the quote.
+        for (const node of normalized.nodes) {
+          node.data.line = 0
+          node.data.endLine = 0
+        }
+        locateNodeSources(normalized.nodes, codeFiles)
+      }
       const cycle = findCycle(normalized.nodes, normalized.edges)
       const notes = Array.isArray(value.notes) ? [...value.notes] : []
       if (cycle) notes.push(`检测到循环流程：${cycle.slice(0, 8).join(' → ')}${cycle.length > 8 ? ' → …' : ''}；已保留该环路，测试执行遇到重复节点会停止。`)
@@ -977,7 +988,7 @@ export function apply(ctx, config = {}) {
         const project = url.searchParams.get('project') || ''
         const flow = url.searchParams.get('flow') || ''
         if (path === 'health' && req.method === 'GET') {
-          sendJson(res, 200, { ok: true, name: 'aimrule', version: '1.1.5', dir: globalDir })
+          sendJson(res, 200, { ok: true, name: 'aimrule', version: '2.0.0', dir: globalDir })
           return
         }
         if (path === 'state' && req.method === 'GET') {
@@ -1097,7 +1108,7 @@ export function apply(ctx, config = {}) {
           type: 'text',
           text: `AimRule canvas updated: ${value.nodes} nodes, ${value.edges} edges (project “${value.project}”, ${value.attempts} model attempt(s)).${
             value.notes.length > 0 ? `\nOpen points:\n- ${value.notes.join('\n- ')}` : ''
-          }\nThe AimRule panel in the sidebar shows the result.`,
+          }\nThe AimRule tab in the right sidebar shows the result.`,
         },
       ],
     },
@@ -1166,6 +1177,7 @@ export function apply(ctx, config = {}) {
         project: baseDir,
         flow: args.flow,
         kind: 'code',
+        codeFiles: collected.files.map((file) => ({ path: file.file || file.path, text: file.text, startLine: file.startLine || 1 })),
       })
       const notes = Array.isArray(result.notes) ? [...result.notes] : []
       if (collected.focus) notes.unshift(`已聚焦方法 ${collected.focus}，并展开其直接调用的方法。`)
@@ -1278,7 +1290,7 @@ export function apply(ctx, config = {}) {
           error: 0,
           other: 0,
           failures: [],
-          summary: `Generated ${saved.tests.length} test cases into the canvas. Fill inputs and expectations in the AimRule panel, then run.`,
+          summary: `Generated ${saved.tests.length} test cases into the canvas. Fill inputs and expectations in the AimRule tab, then run.`,
         }
       }
       const cases = Array.isArray(state.tests) ? state.tests : []

@@ -3,17 +3,17 @@
 [English](#english) · [中文](#中文)
 
 AimRule turns policy text, chat logs, and source files into an editable, nested
-business-rule canvas inside **DeepSeek Harness** — then exports Mermaid,
-pseudocode, YAML, and test cases.
+business-rule canvas in the **DeepSeek Harness** right Sidebar — then exports
+Mermaid, pseudocode, YAML, and test cases. Nodes remember the code or document
+line they came from.
 
-AimRule 是 **DeepSeek Harness** 的插件：把政策条文、对话记录和源码变成可编辑的
-嵌套业务规则画布，再导出 Mermaid、伪代码、YAML 和测试用例。
+AimRule 是 **DeepSeek Harness** 的插件：在右侧栏把政策条文、对话记录和源码变成
+可编辑的嵌套业务规则画布，再导出 Mermaid、伪代码、YAML 和测试用例；节点会记住
+自己来自哪一行代码或文档。
 
 [![npm](https://img.shields.io/npm/v/@aimrule/dsh-plugin-flow)](https://www.npmjs.com/package/@aimrule/dsh-plugin-flow)
 [![license](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-2f6feb)](https://github.com/shawnkuku/aimrule-agent)
-
-![AimRule in the Harness chat composer](aimrule/docs/ui-launcher.png)
 
 [Full bilingual manual / 完整中英说明](aimrule/README.md) ·
 [Release / 版本](https://github.com/shawnkuku/aimrule-agent/releases/latest) ·
@@ -26,8 +26,8 @@ AimRule 是 **DeepSeek Harness** 的插件：把政策条文、对话记录和�
 
 ### What it does
 
-- **Unstructured → rules**: policy clauses, chat logs, source files, workspace
-  files/folders, uploads.
+- **Unstructured → rules**: policy clauses, chat logs, source files, and
+  workspace files/folders.
 - **Editable nested canvas**: start / judge / calc / action / end / module, with
   real edges and a right inspector.
 - **Canvas history and reusable modules**: every canvas in the workspace, plus a
@@ -43,25 +43,27 @@ require a second model key.
 | Harness capability | How AimRule uses it |
 | --- | --- |
 | `dsh.bundle.patch` | registers the host half under `/aimrule/api` |
-| `conversation.input.left` | adds the AimRule icon to the chat composer |
+| `sidebarRightTabs` + `sidebar.right.pane.tab` | adds the **流程图** guide card and its canvas tab |
+| Harness main conversation | the tab's request bar queues prompts into the main chat; the Agent drives the canvas |
 | session workspace | reads/writes `<workspace>/.aimrule/flows/<id>.md` |
+| `dsh-resource://file` | opens a node's source file at its recorded line |
 | default model | extraction, local edits, AI tests, module detection |
 | theme tokens | follows the Harness light/dark theme |
 | agent tools | five `aimrule_*` tools on the same canvas |
 
 ```text
-chat composer icon
-        │
-        ▼
-AimRule modal ──── host /aimrule/api ──── default model
-        │                    │
-        └──── workspace ─────┴── .aimrule/flows/<id>.md
+right Sidebar guide ──► 流程图 tab ──── host /aimrule/api ──── default model
+                             │                    │
+                             │                    └── .aimrule/flows/<id>.md
+                             ▼
+                    Harness main conversation ── agent tools (aimrule_*)
 ```
 
-The modal is **bound to the current session's workspace**; the workspace is a
+The tab is **bound to the current session's workspace**; the workspace is a
 locked label, not a selector. **切换** changes canvases in that workspace, and the
-clock button opens **canvas history**. There is no sidebar entry; the composer
-icon is the entry point.
+clock button opens **canvas history**. The tab has **no private chat model**: its
+bottom request bar sends into the Harness main conversation, and the Agent reads
+or updates the canvas through tools.
 
 ### Install
 
@@ -75,20 +77,13 @@ page after installation; no configuration is required.
 
 ### Use it
 
-1. Click the AimRule icon next to `+` in the chat composer.
+1. Open the right Sidebar guide and pick **业务规则流程图** (or use **更多工具**).
 2. The workspace is fixed to the current session. Use **切换** to choose/create a
    canvas, or the clock button for **画布历史**.
-3. Type a rule, or `+` to reference chat records, canvas nodes/modules, workspace
-   files/folders, or uploads. Press Enter.
-4. Refine the canvas; run **测试** (Tests); open **导出** (Export).
-
-| Canvas / 画布 | History / 历史 |
-| --- | --- |
-| ![Canvas](aimrule/docs/ui-canvas.png) | ![History](aimrule/docs/ui-history.png) |
-
-| Modules / 模块 | Tests / 测试 |
-| --- | --- |
-| ![Modules](aimrule/docs/ui-module-picker.png) | ![Tests](aimrule/docs/ui-tests.png) |
+3. Type in the tab's request bar (or in the main conversation). The prompt carries
+   the canvas name, flow id, and selected nodes; the Agent uses `aimrule_*` tools.
+4. Refine the canvas; click a node's `§ file:line` to open the source and show
+   it in the workspace navigator; run **测试** (Tests); open **导出** (Export).
 
 ### Repository layout
 
@@ -110,6 +105,10 @@ bundle. The packaged installation artifacts are the tarball/ZIP under `dist/`.
 cd aimrule
 node build.mjs
 node test/host-check.mjs
+node test/code-source-check.mjs
+node test/source-locate-check.mjs
+node test/client-bundle-check.mjs
+node test/workspace-tree-check.mjs
 node test/render-check.mjs
 node test/evaluate-check.mjs
 ```
@@ -149,24 +148,25 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 | Harness 能力 | AimRule 的用法 |
 | --- | --- |
 | `dsh.bundle.patch` | 注册宿主半区，API 在 `/aimrule/api` |
-| `conversation.input.left` | 在聊天输入框加 AimRule 图标 |
+| `sidebarRightTabs` + `sidebar.right.pane.tab` | 在右侧栏引导页加 **流程图** 卡片和画布页签 |
+| Harness 主对话 | 页签底部输入把请求发到主对话，由 Agent 读写画布 |
 | 会话工作区 | 读写 `<workspace>/.aimrule/flows/<id>.md` |
+| `dsh-resource://file` | 在记录的行号打开节点来源文件 |
 | 默认模型 | 条文提炼、局部改造、AI 用例、模块检测 |
 | 主题 token | 自动跟随 Harness 亮色/暗色 |
 | Agent 工具 | 五个 `aimrule_*` 工具操作同一张画布 |
 
 ```text
-聊天输入框图标
-        │
-        ▼
-AimRule 弹层 ──── 宿主 /aimrule/api ──── 默认模型
-        │                    │
-        └──── 当前工作区 ─────┴── .aimrule/flows/<id>.md
+右侧栏引导页 ──► 流程图页签 ──── 宿主 /aimrule/api ──── 默认模型
+                    │                    │
+                    │                    └── .aimrule/flows/<id>.md
+                    ▼
+            Harness 主对话 ── Agent 工具（aimrule_*）
 ```
 
-弹层**绑定当前会话的工作区**，工作区是锁定标签，不是下拉选择器；**切换** 换的是
-同一工作区里的画布，时钟按钮打开**画布历史**。AimRule **没有侧栏入口**，入口就是
-聊天输入框的图标。
+页签**绑定当前会话的工作区**，工作区是锁定标签，不是下拉选择器；**切换** 换的是
+同一工作区里的画布，时钟按钮打开**画布历史**。页签**没有自己的聊天模型**：底部输入
+把请求发到 Harness 主对话，由 Agent 通过 `aimrule_*` 工具读写画布。
 
 ### 安装
 
@@ -179,19 +179,12 @@ npm install @aimrule/dsh-plugin-flow
 
 ### 使用步骤
 
-1. 点聊天输入框 `+` 旁的 AimRule 图标。
+1. 打开右侧栏引导页，选 **业务规则流程图**（卡片较多时从 **更多工具** 进入）。
 2. 工作区已锁定为当前会话；用 **切换** 选/建画布，或点时钟按钮打开**画布历史**。
-3. 输入规则，或用 `+` 引用对话记录、画布节点/模块、工作区文件/文件夹、上传附件，
-   按 Enter 生成。
-4. 调整画布，点 **测试** 跑用例，点 **导出** 拿工程产物。
-
-| 画布 | 画布历史 |
-| --- | --- |
-| ![画布](aimrule/docs/ui-canvas.png) | ![画布历史](aimrule/docs/ui-history.png) |
-
-| 模块 | 测试 |
-| --- | --- |
-| ![模块](aimrule/docs/ui-module-picker.png) | ![测试](aimrule/docs/ui-tests.png) |
+3. 在页签底部输入框（或左侧主对话）描述要求；请求会带上画布名、flow id 和选中
+   节点，Agent 用 `aimrule_*` 工具读写画布。
+4. 调整画布；点节点的 `§ 文件:行` 打开源码；点 **测试** 跑用例，点 **导出** 拿
+   工程产物。
 
 ### 仓库结构
 
@@ -212,6 +205,10 @@ npm install @aimrule/dsh-plugin-flow
 cd aimrule
 node build.mjs
 node test/host-check.mjs
+node test/code-source-check.mjs
+node test/source-locate-check.mjs
+node test/client-bundle-check.mjs
+node test/workspace-tree-check.mjs
 node test/render-check.mjs
 node test/evaluate-check.mjs
 ```

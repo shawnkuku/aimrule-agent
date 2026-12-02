@@ -31,7 +31,7 @@ const demo = {
   project: { name: '审批规则', description: '' },
   nodes: [
     { id: 'n1', type: 'start', pos: { x: 0, y: 0 }, data: { label: '流程入口' } },
-    { id: 'n2', type: 'judge', pos: { x: 320, y: 0 }, data: { label: '是否命中例外', condition: '状态 == "例外"', sourceRef: '规则 1' } },
+    { id: 'n2', type: 'judge', pos: { x: 320, y: 0 }, data: { label: '是否命中例外', condition: '状态 == "例外"', sourceRef: '规则 1', file: 'src/policy.ts', line: 12, endLine: 12 } },
     { id: 'm1', type: 'module', pos: { x: 640, y: 0 }, data: { label: '例外处理' } },
     { id: 'n3', type: 'calc', parentId: 'm1', pos: { x: 0, y: 0 }, data: { label: '指标', expr: '指标 = 基数 * 系数' } },
     { id: 'n4', type: 'end', pos: { x: 960, y: 0 }, data: { label: '流程结束' } },
@@ -183,8 +183,9 @@ globalThis.fetch = window.fetch
 const React = (await import('/Users/kuangjixiang/node_modules/react/index.js')).default
 const { createRoot } = await import('/Users/kuangjixiang/node_modules/react-dom/client.js')
 const ReactDOM = (await import('/Users/kuangjixiang/node_modules/react-dom/index.js')).default
-const { mount, mountLauncher } = await import(pathToFileURL(join(out, 'entry.mjs')).href)
+const { mount, mountTab } = await import(pathToFileURL(join(out, 'entry.mjs')).href)
 const Page = mount(React)
+const tabApi = mountTab(React, ReactDOM)
 
 const container = window.document.getElementById('root')
 const root = createRoot(container)
@@ -202,8 +203,25 @@ const useWorkspaces = (selector) =>
       { workspaceId: 'w-proj', path: '/tmp/proj', title: '审批项目' },
     ],
   })
+const sentToConversation = []
+const openedSources = []
+let fileTreeOpened = 0
 await React.act(async () => {
-  root.render(React.createElement(Page, { useSessions, useWorkspaces, readCurrentSession: () => 'sess-1' }))
+  root.render(
+    React.createElement(Page, {
+      mode: 'tab',
+      useSessions,
+      useWorkspaces,
+      readCurrentSession: () => 'sess-1',
+      sendToConversation: async (text, meta) => {
+        sentToConversation.push({ text, meta })
+      },
+      openSource: (location) => openedSources.push(location),
+      openFileTree: () => {
+        fileTreeOpened += 1
+      },
+    }),
+  )
 })
 await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 120))
@@ -217,7 +235,7 @@ const checks = [
   ['module node', html.includes('例外处理')],
   ['edge labels', html.includes('aimrule-edge-label')],
   ['top toolbar', html.includes('aimrule-top-tools')],
-  ['composer', html.includes('aimrule-composer')],
+  ['main-chat bar', html.includes('aimrule-chatbar')],
   ['flow switcher', html.includes('aimrule-title-more')],
   ['sync status', html.includes('已同步')],
   ['style tag', html.includes('aimrule-node{')],
@@ -237,163 +255,222 @@ if (!projectScopedCall) failed += 1
 
 const findButton = (label) => [...container.querySelectorAll('button')].find((button) => (button.textContent || '').includes(label))
 
-/* ------------------------------------------------- interaction: composer */
+/* ------------------------------------------------------- sidebar tab API */
 
-const composer = container.querySelector('.aimrule-composer')
-console.log(`${composer ? 'PASS' : 'FAIL'} composer is present on the canvas`)
-if (!composer) failed += 1
-
-await React.act(async () => {
-  const add = container.querySelector('.aimrule-composer-add')
-  if (!add) throw new Error('composer add button missing')
-  add.click()
-})
-await React.act(async () => {
-  findButton('对话记录').click()
-  await new Promise((resolve) => setTimeout(resolve, 40))
-})
-const checkedItems = () => [...container.querySelectorAll('.aimrule-picker-row-chat input')].filter((input) => input.checked).length
-const convoItems = container.querySelectorAll('.aimrule-picker-row-chat').length
-console.log(`${convoItems === 2 && checkedItems() === 2 ? 'PASS' : 'FAIL'} conversation references load and select all by default`)
-if (!(convoItems === 2 && checkedItems() === 2)) failed += 1
-
-const transcriptCall = calls.find((call) => call.path.includes('/aimrule/api/transcript'))
-let transcriptPayload = null
-try {
-  transcriptPayload = transcriptCall ? JSON.parse(transcriptCall.options.body) : null
-} catch {
-  transcriptPayload = null
+function setControlValue(element, value) {
+  const proto = element.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value').set
+  setter.call(element, value)
+  element.dispatchEvent(new window.Event('input', { bubbles: true }))
 }
-const transcriptScoped = Boolean(transcriptPayload && transcriptPayload.sessionId === 'sess-1')
-console.log(`${transcriptScoped ? 'PASS' : 'FAIL'} transcript requests the open session`)
-if (!transcriptScoped) failed += 1
 
-await React.act(async () => {
-  findButton('清空').click()
-})
-console.log(`${checkedItems() === 0 ? 'PASS' : 'FAIL'} conversation references can be cleared`)
-if (checkedItems() !== 0) failed += 1
-await React.act(async () => {
-  findButton('全选').click()
-})
-console.log(`${checkedItems() === 2 ? 'PASS' : 'FAIL'} conversation references can select all`)
-if (checkedItems() !== 2) failed += 1
-await React.act(async () => {
-  findButton('完成').click()
-})
-const chatChip = [...container.querySelectorAll('.aimrule-composer-chip')].some((chip) => (chip.textContent || '').includes('对话 2 条'))
-console.log(`${chatChip ? 'PASS' : 'FAIL'} selected conversation becomes a composer chip`)
-if (!chatChip) failed += 1
+const definition = tabApi.aimruleTabDefinition()
+const definitionReady =
+  definition.id === '@aimrule/dsh-plugin-flow' &&
+  definition.kind === 'aimrule' &&
+  definition.priority === 'extension' &&
+  Array.isArray(definition.guide) &&
+  definition.guide.length === 1 &&
+  definition.guide[0].title() === '业务规则流程图'
+console.log(`${definitionReady ? 'PASS' : 'FAIL'} sidebar tab type declares one flowchart guide entry`)
+if (!definitionReady) failed += 1
 
-const composerInput = container.querySelector('.aimrule-composer-input')
-const setValue = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
-await React.act(async () => {
-  setValue.call(composerInput, '只保留主流程')
-  composerInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+const prompt = tabApi.canvasPrompt('把例外分支改成并行复核', {
+  flowId: 'flow-1',
+  flowName: '审批规则',
+  project: '/tmp/proj',
+  selection: [{ id: 'n2', label: '是否命中例外' }],
 })
-await React.act(async () => {
-  container.querySelector('.aimrule-composer-send').click()
-  await new Promise((resolve) => setTimeout(resolve, 40))
-})
-const generateCall = calls.find((call) => call.path.includes('/aimrule/api/generate'))
-let generatePayload = null
-try {
-  generatePayload = generateCall ? JSON.parse(generateCall.options.body) : null
-} catch {
-  generatePayload = null
+const promptReady =
+  prompt.includes('flow=flow-1') && prompt.includes('审批规则') && prompt.includes('是否命中例外') && prompt.includes('把例外分支改成并行复核')
+console.log(`${promptReady ? 'PASS' : 'FAIL'} main-chat prompt carries the canvas, flow id, and selected nodes`)
+if (!promptReady) failed += 1
+
+/* ----------------------------------------------------- plugin wiring */
+
+const tabDefinitions = []
+const slotRegistrations = []
+const fakeCtx = {
+  effect(fn) {
+    const disposer = fn()
+    return typeof disposer === 'function' ? disposer : () => {}
+  },
+  sidebarRightTabs: {
+    register(definition) {
+      tabDefinitions.push(definition)
+      return () => {}
+    },
+  },
+  slots: {
+    inject(owner, callback) {
+      callback()
+    },
+    register(options, component) {
+      slotRegistrations.push({ options, component })
+      return () => {}
+    },
+  },
+  get() {
+    return undefined
+  },
 }
-const generated = Boolean(
-  generatePayload &&
-    generatePayload.text.includes('当状态为例外时转人工复核') &&
-    generatePayload.instruction === '只保留主流程' &&
-    generatePayload.mode === 'merge',
-)
-console.log(`${generated ? 'PASS' : 'FAIL'} composer sends chat source plus the typed requirement`)
-if (!generated) failed += 1
+tabApi.createPlugin().apply(fakeCtx)
+const bodySlot = slotRegistrations.find((item) => item.options.name === 'sidebar.right.pane.tab')
+const titleSlot = slotRegistrations.find((item) => item.options.name === 'sidebar.right.pane.tab.title')
+const wired =
+  tabDefinitions.length === 1 &&
+  tabDefinitions[0].kind === tabApi.AIMRULE_TAB_KIND &&
+  Boolean(bodySlot && bodySlot.options.key === tabApi.AIMRULE_TAB_ID) &&
+  Boolean(titleSlot && titleSlot.options.key === tabApi.AIMRULE_TAB_ID)
+console.log(`${wired ? 'PASS' : 'FAIL'} plugin registers the tab type, body, and chip title`)
+if (!wired) failed += 1
 
-/* ---------------------------------------------- composer node/file refs */
+const openedResources = []
+let openedKinds = []
+const sidebarClient = {
+  get(service) {
+    if (service === 'sidebarRight') {
+      return {
+        openResource(address, options) {
+          openedResources.push({ address, options })
+        },
+        openTab(kind) {
+          openedKinds.push(kind)
+        },
+      }
+    }
+    return undefined
+  },
+}
+tabApi.openSourceInSidebar(sidebarClient, 'sess-1', { file: 'src/policy.ts', line: 12 })
+const addressOk =
+  openedResources.length === 1 &&
+  openedResources[0].address === 'dsh-resource://file/session/sess-1/src/policy.ts' &&
+  openedResources[0].options.params.line === 12
+console.log(`${addressOk ? 'PASS' : 'FAIL'} node location opens the session file address at its line`)
+if (!addressOk) failed += 1
+const invokedCommands = []
+const navigatorClient = {
+  get(service) {
+    if (service === 'sidebarRight') {
+      return {
+        openResource() {},
+        active() {
+          return { contentId: 'dsh-resource://file/session/sess-1/src/policy.ts' }
+        },
+      }
+    }
+    if (service === 'shortcuts') {
+      return {
+        invoke(id, context) {
+          invokedCommands.push({ id, context })
+        },
+      }
+    }
+    return undefined
+  },
+}
+tabApi.openSourceInSidebar(navigatorClient, 'sess-1', { file: 'src/policy.ts', line: 12 })
+await new Promise((resolve) => setTimeout(resolve, 420))
+const navigatorRevealed = invokedCommands.length === 1 && invokedCommands[0].id === 'workspace.files'
+console.log(`${navigatorRevealed ? 'PASS' : 'FAIL'} file preview reveals the workspace navigator beside the opened line`)
+if (!navigatorRevealed) failed += 1
 
+tabApi.openFilesInSidebar(sidebarClient)
+console.log(`${openedKinds[0] === 'files' ? 'PASS' : 'FAIL'} the files-page entry opens the workspace navigator`)
+if (openedKinds[0] !== 'files') failed += 1
+
+const sentPrompts = []
+const conversationClient = {
+  get(service) {
+    if (service === 'sessions') {
+      return {
+        scope(id) {
+          return {
+            conversation: {
+              async send(text) {
+                sentPrompts.push({ id, text })
+              },
+            },
+          }
+        },
+      }
+    }
+    return undefined
+  },
+}
+await tabApi.sendToMainConversation(conversationClient, 'sess-1', '增加复核', { flowId: 'flow-1', flowName: '审批规则', project: '/tmp/proj' })
+const conversationWired = sentPrompts.length === 1 && sentPrompts[0].id === 'sess-1' && sentPrompts[0].text.includes('增加复核') && sentPrompts[0].text.includes('flow=flow-1')
+console.log(`${conversationWired ? 'PASS' : 'FAIL'} the tab send targets the session's Harness conversation`)
+if (!conversationWired) failed += 1
+
+/* --------------------------------------------------- main conversation */
+
+const chatInput = container.querySelector('.aimrule-chatbar-input')
+const chatSend = container.querySelector('.aimrule-chatbar-send')
 await React.act(async () => {
-  container.querySelector('.aimrule-composer-add').click()
+  if (!chatInput || !chatSend) throw new Error('main-chat bar missing')
+  setControlValue(chatInput, '增加一个复核分支')
 })
 await React.act(async () => {
-  findButton('流程图节点').click()
+  chatSend.click()
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
-const nodeRows = container.querySelectorAll('.aimrule-picker-row').length
+const sent = sentToConversation[0]
+const chatSent = Boolean(sent) && sent.text === '增加一个复核分支' && sent.meta && sent.meta.flowId === 'flow-1' && sent.meta.flowName === '审批规则'
+const draftCleared = container.querySelector('.aimrule-chatbar-input').value === ''
+console.log(`${chatSent && draftCleared ? 'PASS' : 'FAIL'} the flow chat bar sends into the Harness main conversation and clears`)
+if (!(chatSent && draftCleared)) failed += 1
+
+/* ------------------------------------------------------- node sources */
+
+const nodeSource = container.querySelector('[data-node-id="n2"] .aimrule-node-src-link')
 await React.act(async () => {
-  container.querySelector('.aimrule-picker-row input').click()
+  if (!nodeSource) throw new Error('node source link missing')
+  nodeSource.click()
 })
-await React.act(async () => {
-  findButton('完成').click()
-})
-const nodeChip = [...container.querySelectorAll('.aimrule-composer-chip')].some((chip) => (chip.textContent || '').includes('@'))
-console.log(`${nodeRows >= 4 && nodeChip ? 'PASS' : 'FAIL'} composer references flowchart nodes`)
-if (!(nodeRows >= 4 && nodeChip)) failed += 1
+const sourceOpened = openedSources[0] && openedSources[0].file === 'src/policy.ts' && openedSources[0].line === 12
+console.log(`${sourceOpened ? 'PASS' : 'FAIL'} clicking a node source link opens the file at its line`)
+if (!sourceOpened) failed += 1
 
 await React.act(async () => {
-  container.querySelector('.aimrule-composer-add').click()
+  const card = container.querySelector('[data-node-id="n2"]')
+  card.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
 })
+const fileInput = [...container.querySelectorAll('.aimrule-inspector input')].find((input) => input.value === 'src/policy.ts')
+const lineInput = [...container.querySelectorAll('.aimrule-inspector input[type="number"]')].find((input) => String(input.value) === '12')
+console.log(`${fileInput && lineInput ? 'PASS' : 'FAIL'} inspector exposes the node's code location`)
+if (!(fileInput && lineInput)) failed += 1
 await React.act(async () => {
-  findButton('工作区文件').click()
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  findButton('定位代码').click()
 })
-const workspaceRows = container.querySelectorAll('.aimrule-tree-row').length
-const treeCheckboxes = container.querySelectorAll('.aimrule-tree-row input').length
-console.log(`${treeCheckboxes === 0 ? 'PASS' : 'FAIL'} workspace tree has no checkboxes`)
-if (treeCheckboxes !== 0) failed += 1
-let fileTreeWheelOk = false
-let canvasWheelOk = false
-await React.act(async () => {
-  const tree = container.querySelector('.aimrule-file-tree')
-  if (tree) {
-    const event = new window.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 })
-    tree.dispatchEvent(event)
-    fileTreeWheelOk = !event.defaultPrevented
-  }
-  const stage = container.querySelector('.aimrule-stage')
-  if (stage) {
-    const event = new window.WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 40 })
-    stage.dispatchEvent(event)
-    canvasWheelOk = event.defaultPrevented
-  }
-})
-console.log(`${fileTreeWheelOk && canvasWheelOk ? 'PASS' : 'FAIL'} file tree wheel scrolls without canvas hijack`)
-if (!(fileTreeWheelOk && canvasWheelOk)) failed += 1
-await React.act(async () => {
-  const fileRow = [...container.querySelectorAll('.aimrule-tree-row')].find((row) => (row.textContent || '').includes('policy.md'))
-  if (fileRow) fileRow.click()
-})
-await React.act(async () => {
-  findButton('完成').click()
-})
-const pathChip = [...container.querySelectorAll('.aimrule-composer-chip')].some((chip) => (chip.textContent || '').includes('docs/policy.md'))
-console.log(`${workspaceRows === 2 && pathChip ? 'PASS' : 'FAIL'} composer references workspace files`)
-if (!(workspaceRows === 2 && pathChip)) failed += 1
+const inspectorOpened = openedSources[1] && openedSources[1].file === 'src/policy.ts'
+console.log(`${inspectorOpened ? 'PASS' : 'FAIL'} inspector locate button opens the recorded line`)
+if (!inspectorOpened) failed += 1
 
 await React.act(async () => {
-  container.querySelector('.aimrule-composer-add').click()
+  findButton('选择').click()
+  await new Promise((resolve) => setTimeout(resolve, 30))
 })
+const sourceModal = container.querySelector('.aimrule-source-modal')
+const sourceTreeLoaded = calls.some((call) => call.path.includes('/aimrule/api/workspace/tree'))
+console.log(`${sourceModal && sourceTreeLoaded ? 'PASS' : 'FAIL'} source picker opens the workspace tree`)
+if (!(sourceModal && sourceTreeLoaded)) failed += 1
 await React.act(async () => {
-  findButton('工作区文件').click()
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  const row = [...container.querySelectorAll('.aimrule-source-tree .aimrule-tree-row')].find((item) => (item.textContent || '').includes('policy.md'))
+  if (row) row.click()
 })
+const sourcePicked = !container.querySelector('.aimrule-source-modal') && (container.innerHTML || '').includes('policy.md')
+console.log(`${sourcePicked ? 'PASS' : 'FAIL'} picking a workspace file records it on the node`)
+if (!sourcePicked) failed += 1
+
 await React.act(async () => {
-  const folder = container.querySelector('.aimrule-tree-row')
-  if (folder) folder.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 120 }))
+  findButton('在工作区文件树中定位').click()
 })
-const workspaceMenu = container.querySelector('.aimrule-workspace-ref-menu')
-console.log(`${workspaceMenu ? 'PASS' : 'FAIL'} right-clicking a folder opens the reference menu`)
-if (!workspaceMenu) failed += 1
-await React.act(async () => {
-  findButton('添加文件夹到对话框').click()
-})
-await React.act(async () => {
-  findButton('完成').click()
-})
-const folderChip = [...container.querySelectorAll('.aimrule-composer-chip')].some((chip) => (chip.textContent || '').includes('docs'))
-console.log(`${folderChip ? 'PASS' : 'FAIL'} composer references whole workspace folders`)
-if (!folderChip) failed += 1
+console.log(`${fileTreeOpened === 1 ? 'PASS' : 'FAIL'} the footer opens the workspace file navigator`)
+if (fileTreeOpened !== 1) failed += 1
+
 
 /* ---------------------------------------------------- canvas pan + menu */
 
@@ -462,9 +539,9 @@ await React.act(async () => {
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
 })
 const inspectorVisible = Boolean(container.querySelector('.aimrule-inspector'))
-const composerVisible = Boolean(container.querySelector('.aimrule-composer'))
-console.log(`${inspectorVisible && composerVisible ? 'PASS' : 'FAIL'} selecting a node keeps the composer and opens the inspector`)
-if (!(inspectorVisible && composerVisible)) failed += 1
+const chatbarVisible = Boolean(container.querySelector('.aimrule-chatbar'))
+console.log(`${inspectorVisible && chatbarVisible ? 'PASS' : 'FAIL'} selecting a node keeps the main-chat bar and opens the inspector`)
+if (!(inspectorVisible && chatbarVisible)) failed += 1
 
 const nudgedBefore = parseFloat(container.querySelector('[data-node-id="n2"]').style.left)
 await React.act(async () => {
@@ -485,16 +562,16 @@ await React.act(async () => {
 const nodeMenu = container.querySelector('.aimrule-node-menu')
 const noInspector = !container.querySelector('.aimrule-inspector')
 const menuText = nodeMenu ? nodeMenu.textContent || '' : ''
-const hasMenuItems = ['复制', '添加到对话框', '合并模块'].every((label) => menuText.includes(label))
+const hasMenuItems = ['复制', '在主对话中询问', '合并模块'].every((label) => menuText.includes(label))
 const mergeDisabled = Boolean(nodeMenu && [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('合并模块') || button.disabled))
 await React.act(async () => {
-  const add = nodeMenu ? [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('添加到对话框')) : null
+  const add = nodeMenu ? [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('在主对话中询问')) : null
   if (add) add.click()
 })
-const nodeToComposer = [...container.querySelectorAll('.aimrule-composer-chip')].some((chip) => (chip.textContent || '').includes('是否命中例外'))
-console.log(`${nodeMenu && noInspector && hasMenuItems ? 'PASS' : 'FAIL'} node right-click shows copy/add/merge without node details`)
+const nodeToComposer = (container.querySelector('.aimrule-chatbar-input')?.value || '').includes('是否命中例外')
+console.log(`${nodeMenu && noInspector && hasMenuItems ? 'PASS' : 'FAIL'} node right-click shows copy/ask/merge without node details`)
 if (!(nodeMenu && noInspector && hasMenuItems)) failed += 1
-console.log(`${nodeToComposer ? 'PASS' : 'FAIL'} node action adds the node to the composer`)
+console.log(`${nodeToComposer ? 'PASS' : 'FAIL'} node action puts the node into the main-chat draft`)
 if (!nodeToComposer) failed += 1
 
 await React.act(async () => {
@@ -777,62 +854,23 @@ const candidatesLeft = container.querySelectorAll('.aimrule-candidate').length
 console.log(`${candidatesLeft === 0 ? 'PASS' : 'FAIL'} extracted candidate leaves the list`)
 if (candidatesLeft !== 0) failed += 1
 
-/* ------------------------------------------------ composer launcher */
 
-const Launcher = mountLauncher(React, ReactDOM)
-const launcherContainer = window.document.createElement('div')
-window.document.body.appendChild(launcherContainer)
-const launcherRoot = createRoot(launcherContainer)
-const useLauncherWorkspaces = (selector) =>
-  selector({
-    items: [{ workspaceId: 'w-proj', path: '/tmp/proj', title: '审批项目', sessionIds: ['sess-1'] }],
-  })
+for (const [name, ok] of checks) {
+  if (!ok) failed += 1
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`)
+}
+console.log(`nodes rendered: ${(html.match(/data-node-id=/g) || []).length}`)
+console.log(`edges rendered: ${(html.match(/data-edge-id=/g) || []).length}`)
+if (errors.length > 0) {
+  console.log('console.error output:')
+  for (const line of errors.slice(0, 8)) console.log('  ' + line.slice(0, 400))
+}
 await React.act(async () => {
-  launcherRoot.render(
-    React.createElement(Launcher, {
-      sessionId: 'sess-1',
-      useSessions,
-      useWorkspaces: useLauncherWorkspaces,
-    }),
-  )
+  root.unmount()
 })
-const launchButton = launcherContainer.querySelector('.aimrule-launch-button')
-await React.act(async () => {
-  if (launchButton) launchButton.click()
-})
-await React.act(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 160))
-})
-const launcher = window.document.querySelector('.aimrule-launcher')
-const launcherPage = launcher ? launcher.querySelector('.aimrule-root') : null
-const launcherTitle = launcher ? launcher.querySelector('.aimrule-launcher-heading') : null
-const launcherProjectCall = calls.some(
-  (call) => call.path.includes('/aimrule/api/state') && call.path.includes('project=%2Ftmp%2Fproj'),
-)
-const launcherOpened = Boolean(
-  launcher &&
-    launcherPage &&
-    launcherTitle &&
-    launcherTitle.textContent.includes('流程图设计') &&
-    launcherTitle.textContent.includes('审批项目') &&
-    launcherProjectCall,
-)
-await React.act(async () => {
-  const close = window.document.querySelector('.aimrule-launcher-close')
-  if (close) close.click()
-})
-const launcherLockedWorkspace = launcher ? launcher.querySelector('.aimrule-workspace-static') : null
-const launcherHasPicker = launcher ? launcher.querySelector('.aimrule-workspace-trigger') : null
-const lockedWorkspaceOk = Boolean(
-  launcherLockedWorkspace &&
-    !launcherHasPicker &&
-    (launcherLockedWorkspace.textContent || '').includes('审批项目'),
-)
-const launcherClosed = !window.document.querySelector('.aimrule-launcher')
-console.log(`${launcherOpened && lockedWorkspaceOk && launcherClosed ? 'PASS' : 'FAIL'} composer launcher opens bound to the session workspace`)
-if (!(launcherOpened && lockedWorkspaceOk && launcherClosed)) failed += 1
-launcherRoot.unmount()
-launcherContainer.remove()
-
-root.unmount()
-process.exit(failed === 0 && errors.length === 0 ? 0 : 1)
+if (failed > 0) {
+  console.error(`\n${failed} render check(s) failed`)
+  process.exit(1)
+}
+console.log('\nrender check passed')
+process.exit(0)

@@ -9,9 +9,6 @@
   function setReactDOM(instance) {
     RD = instance;
   }
-  function createPortal(children, container) {
-    return RD === null ? null : RD.createPortal(children, container);
-  }
   function getReact() {
     if (R === null) throw new Error("AimRule: React was not injected");
     return R;
@@ -150,6 +147,9 @@
       action: "",
       expr: "",
       sourceRef: "",
+      file: "",
+      line: 0,
+      endLine: 0,
       notes: ""
     };
   }
@@ -184,10 +184,6 @@
       sources: [{ id: "src_demo", title: "\u793A\u4F8B\uFF1A\u89C4\u5219\u8282\u9009", kind: "text", text: "\u5F53\u72B6\u6001\u4E3A\u201C\u4F8B\u5916\u201D\u65F6\u8F6C\u4EBA\u5DE5\u590D\u6838\uFF1B\u5426\u5219\u8FDB\u5165\u81EA\u52A8\u5904\u7406\u3002" }],
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     });
-  }
-  var CODE_FILE_RE = /\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|swift|scala|lua|sh|bash|zsh|sql)$/i;
-  function isCodeFilePath(path) {
-    return CODE_FILE_RE.test(String(path || ""));
   }
   function formatBytes(bytes) {
     const value = Number(bytes) || 0;
@@ -261,28 +257,21 @@
     for (const node of Array.isArray(nodes) ? nodes : []) walk(node);
     return counts;
   }
-  function nodeContextText(doc, ids) {
-    if (!doc) return "";
-    const map = new Map(doc.nodes.map((node) => [node.id, node]));
-    const lines = [];
-    for (const id of ids) {
-      const node = map.get(id);
-      if (!node) continue;
-      const data = node.data || {};
-      const parts = [`[${node.type}] ${data.label || id}`];
-      if (data.condition) parts.push(`\u6761\u4EF6\uFF1A${data.condition}`);
-      if (data.action) parts.push(`\u52A8\u4F5C\uFF1A${data.action}`);
-      if (data.expr) parts.push(`\u516C\u5F0F\uFF1A${data.expr}`);
-      if (node.type === "module") {
-        const children = doc.nodes.filter((item) => item.parentId === node.id);
-        if (children.length > 0) parts.push(`\u5305\u542B ${children.length} \u4E2A\u5B50\u8282\u70B9\uFF1A${children.map((item) => item.data && item.data.label || item.id).join("\u3001")}`);
-      }
-      lines.push(`- ${parts.join("\uFF1B")}`);
-    }
-    return lines.join("\n");
-  }
   function baseName(path) {
     return String(path || "").split("/").filter(Boolean).pop() || "\u9879\u76EE";
+  }
+  function sourceLocationOf(node) {
+    const data = node && node.data || {};
+    const file = String(data.file || "").trim();
+    const line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0;
+    if (!file) return null;
+    return { file, line, endLine: Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line };
+  }
+  function workspaceFileAddress(sessionId, path) {
+    const encode = (segment) => encodeURIComponent(segment).replace(/%3A/gi, ":");
+    const normalized = String(path || "").replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
+    const segments = normalized.split("/").map(encode).join("/");
+    return `dsh-resource://file/session/${encode(String(sessionId || ""))}/${segments}`;
   }
 
   // src/styles.js
@@ -491,8 +480,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-stage[data-marquee=true]{cursor:crosshair}
 .aimrule-canvas-bar .aimrule-btn[data-active=true]{background:var(--aim-accent-soft);color:var(--aim-accent)}
 .aimrule-canvas-bar .aimrule-btn.aimrule-tool-select{width:auto;padding:0 9px;font-size:11px;gap:4px}
-.aimrule-composer,.aimrule-dock,.aimrule-toast,.aimrule-notes,.aimrule-canvas-bar,.aimrule-zoom,.aimrule-canvas-menu{cursor:default}
-.aimrule-composer-input,.aimrule-dock-input,.aimrule-input{cursor:text}
 .aimrule-world{position:absolute;left:0;top:0;transform-origin:0 0}
 .aimrule-edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .aimrule-edge-hit{pointer-events:stroke;stroke:transparent;stroke-width:14;fill:none;cursor:pointer}
@@ -575,29 +562,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-hero p{margin:0;max-width:540px;font-size:12.5px;line-height:1.7;color:var(--aim-muted)}
 .aimrule-hero-link{pointer-events:auto;border:0;background:transparent;color:var(--aim-accent);font:inherit;font-size:12px;cursor:pointer;padding:4px 8px;border-radius:8px}
 .aimrule-hero-link:hover{background:var(--aim-hover)}
-.aimrule-composer{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:16;width:min(760px, calc(100% - 80px));display:flex;flex-direction:column;gap:8px}
-.aimrule-composer-chips{display:flex;flex-wrap:wrap;gap:4px;max-height:76px;overflow:auto;padding:0 4px}
-.aimrule-composer-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--aim-muted);background:color-mix(in srgb, var(--aim-layer) 88%, transparent);border:.5px solid var(--aim-line);border-radius:999px;padding:3px 6px 3px 9px;max-width:280px;white-space:nowrap}
-.aimrule-composer-chip button{border:0;background:transparent;color:var(--aim-muted);cursor:pointer;font-size:10px;padding:0 2px;line-height:1}
-.aimrule-composer-chip button:hover{color:var(--aim-danger)}
-.aimrule-composer-box{display:flex;flex-direction:column;gap:12px;padding-top:8px;background:var(--dsw-specific-input-major, var(--aim-layer));border:.5px solid var(--dsw-alias-border-l2, var(--aim-line));border-radius:var(--dsw-radius-panel, 18px);box-shadow:var(--dsw-elevation-soft, 0 14px 40px rgba(0,0,0,.16))}
-.aimrule-composer-input{width:100%;border:0;background:transparent;color:var(--aim-text);font:inherit;font-size:var(--dsh-content-font-size, 14px);line-height:24px;padding:4px 12px 0 14px;outline:none;resize:none;field-sizing:content;min-height:52px;max-height:220px;overflow-y:auto}
-.aimrule-composer-input::placeholder{color:var(--dsw-alias-label-caption, var(--aim-muted))}
-.aimrule-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 8px 6px;min-width:0}
-.aimrule-composer-tools{display:flex;align-items:center;gap:12px;min-width:0}
-.aimrule-composer-add{width:28px;height:28px;flex:none;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-specific-selector, var(--aim-hover));color:var(--aim-text);cursor:pointer;display:grid;place-items:center;padding:0}
-.aimrule-composer-add:hover{background:var(--dsw-alias-interactive-bg-hover-solid, var(--aim-hover))}
-.aimrule-composer-trailing{display:flex;align-items:center;gap:12px;flex:none;margin-left:auto}
-.aimrule-composer-send{width:34px;height:34px;flex:none;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-button-info-fill, var(--aim-accent));color:var(--dsw-alias-label-on-color, #fff);font-size:15px;font-weight:600;cursor:pointer;display:grid;place-items:center;transition:background-color .1s ease}
-.aimrule-composer-send:hover:not(:disabled){background:var(--dsw-alias-button-info-hover, var(--aim-accent))}
-.aimrule-composer-send:disabled{opacity:.4;cursor:default}
-.aimrule-composer-foot{display:flex;align-items:center;gap:8px;padding:0 8px;font-size:11px;color:var(--aim-muted)}
-.aimrule-composer-hint{font-size:11px;color:var(--aim-muted)}
-.aimrule-composer-menu{position:absolute;left:0;bottom:calc(100% + 8px);width:230px;z-index:18;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
-.aimrule-composer-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:var(--aim-text);text-align:left;cursor:pointer;font:inherit;font-size:12px}
-.aimrule-composer-menu-item:hover{background:var(--aim-hover)}
 .aimrule-menu-glyph{width:14px;text-align:center;color:var(--aim-muted);font-size:12px;flex:none}
-.aimrule-composer-picker{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:min(560px,100%);max-height:420px;z-index:18;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.30);display:flex;flex-direction:column;overflow:hidden}
 .aimrule-picker-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:.5px solid var(--aim-line);font-size:12px;flex:none}
 .aimrule-picker-head b{flex:1;font-weight:600}
 .aimrule-picker-body{padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
@@ -627,7 +592,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-hint-warn{color:var(--aim-danger)}
 .aimrule-picker-foot{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:.5px solid var(--aim-line);flex:none}
 .aimrule-picker-foot .aimrule-btn{height:26px;font-size:11px}
-.aimrule-composer-mask{position:fixed;inset:0;z-index:15}
 .aimrule-panel-section{padding:14px 16px;border-bottom:.5px solid var(--aim-line);display:flex;flex-direction:column;gap:11px}
 .aimrule-panel-section:last-child{border-bottom:none}
 .aimrule-panel-section h3{font-size:11px;letter-spacing:.02em;color:var(--aim-muted);margin:0;font-weight:600}
@@ -735,19 +699,49 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-launch-button:hover,.aimrule-launch-button:active,.aimrule-launch-button:focus{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
 .aimrule-launch-button:hover{color:var(--dsw-alias-label-primary)}
 .aimrule-launch-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-.aimrule-launcher-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.46);backdrop-filter:blur(3px)}
-.aimrule-launcher{width:min(1240px,94vw);height:min(900px,88vh);display:flex;flex-direction:column;overflow:hidden;background:var(--dsw-alias-bg-base);border:.5px solid var(--dsw-alias-border-l3);border-radius:16px;box-shadow:0 30px 90px rgba(0,0,0,.46)}
-.aimrule-launcher-head{flex:none;height:44px;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;border-bottom:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}
-.aimrule-launcher-mark{display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-state-business-primary);flex:none}
-.aimrule-launcher-heading{display:flex;flex-direction:column;gap:1px;min-width:0}
-.aimrule-launcher-heading b{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);line-height:1.25}
-.aimrule-launcher-heading span{font-size:10.5px;color:var(--dsw-alias-label-secondary);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.aimrule-launcher-spacer{flex:1}
-.aimrule-launcher-close{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;cursor:pointer;padding:0}
-.aimrule-launcher-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.aimrule-launcher-body{flex:1;min-height:0;display:flex;overflow:hidden}
-.aimrule-launcher-body > .aimrule-root{flex:1;min-width:0;min-height:0;--dsh-frame-top-clearance:0px}
-@media (max-width:720px){.aimrule-launcher-mask{padding:8px}.aimrule-launcher{width:96vw;height:94vh}}
+.aimrule-root{container:aimrule / inline-size}
+.aimrule-root-tab{--dsh-frame-top-clearance:0px}
+.aimrule-root-tab .aimrule-top{padding-top:8px;min-height:44px}
+.aimrule-tab-title{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--dsw-alias-label-primary);font-size:12px}
+.aimrule-tab-title span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aimrule-node-src-link{display:flex;align-items:center;gap:3px;width:100%;border:0;background:transparent;font:inherit;font-size:10px;color:var(--aim-accent);padding:0;margin-top:3px;cursor:pointer;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.aimrule-node-src-link:hover{text-decoration:underline}
+.aimrule-node-src-go{opacity:.65;flex:none;margin-left:2px}
+.aimrule-chatbar{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;border-top:.5px solid var(--aim-line);background:var(--aim-base)}
+.aimrule-chatbar-head{display:flex;align-items:center;gap:8px;min-width:0}
+.aimrule-chatbar-title{font-size:11px;font-weight:600;color:var(--aim-text);flex:none}
+.aimrule-chatbar-hint{font-size:10.5px;color:var(--aim-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.aimrule-chatbar-selection{font-size:10px;color:var(--aim-accent);background:var(--aim-accent-soft);border-radius:999px;padding:1px 7px;white-space:nowrap;flex:none;margin-left:auto}
+.aimrule-chatbar-row{display:flex;align-items:flex-end;gap:8px}
+.aimrule-chatbar-input{flex:1;min-width:0;resize:none;field-sizing:content;min-height:34px;max-height:140px;padding:8px 10px;border:.5px solid var(--aim-line-strong);border-radius:10px;background:var(--aim-layer);color:var(--aim-text);font:inherit;font-size:var(--dsh-content-font-size,13px);line-height:1.45;outline:none}
+.aimrule-chatbar-input:focus{border-color:var(--aim-accent);box-shadow:0 0 0 2px var(--aim-accent-soft)}
+.aimrule-chatbar-input::placeholder{color:var(--aim-muted)}
+.aimrule-chatbar-send{flex:none;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--aim-action);color:var(--aim-action-ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.aimrule-chatbar-send:disabled{opacity:.4;cursor:default}
+.aimrule-chatbar-foot{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--aim-muted);min-width:0}
+.aimrule-link{border:0;background:transparent;color:var(--aim-accent);font:inherit;font-size:10.5px;cursor:pointer;padding:0;white-space:nowrap;flex:none}
+.aimrule-link:hover{text-decoration:underline}
+.aimrule-source-field{display:flex;align-items:center;gap:4px}
+.aimrule-source-line{width:58px;flex:none}
+.aimrule-source-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.aimrule-source-meta{font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:10px;color:var(--aim-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aimrule-source-overlay{z-index:44}
+.aimrule-source-modal{width:min(560px, 100%);max-height:min(640px, 86vh)}
+.aimrule-source-body{display:flex;flex-direction:column;gap:8px;min-height:240px}
+.aimrule-source-tools{display:flex;align-items:center;gap:6px}
+.aimrule-source-tools .aimrule-input{flex:1}
+.aimrule-source-tree{flex:1;min-height:180px;max-height:46vh;overflow:auto;border:.5px solid var(--aim-line);border-radius:10px;padding:4px}
+.aimrule-source-heading{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aimrule-source-heading span{font-size:10.5px;color:var(--aim-muted)}
+@container aimrule (max-width: 760px){
+  .aimrule-root-tab .aimrule-logo{display:none}
+  .aimrule-root-tab .aimrule-workspace-static{display:none}
+  .aimrule-root-tab .aimrule-sync{display:none}
+  .aimrule-inspector{position:absolute;top:0;right:0;bottom:0;width:min(330px,100%);z-index:22;box-shadow:-16px 0 36px rgba(0,0,0,.18)}
+  .aimrule-root-tab .aimrule-chatbar-hint{display:none}
+  .aimrule-root-tab .aimrule-top{padding-left:10px;padding-right:10px}
+  .aimrule-root-tab .aimrule-title{max-width:130px}
+}
 
 .aimrule-btn:focus-visible,.aimrule-flow-option:focus-visible,.aimrule-tree-row:focus-visible,.aimrule-crumb:focus-visible,.aimrule-module-pick:focus-visible,.aimrule-module-add:focus-visible{outline:2px solid var(--aim-accent);outline-offset:1px}
 .aimrule-field input:focus-visible,.aimrule-field textarea:focus-visible,.aimrule-field select:focus-visible,.aimrule-run-input:focus-visible,.aimrule-run-expect:focus-visible{border-color:var(--aim-accent);box-shadow:0 0 0 2px var(--aim-accent-soft);outline:none}
@@ -847,6 +841,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     if (node.type === "calc" && data.expr) parts.push(`\u516C\u5F0F\uFF1A\`${data.expr}\``);
     if (data.action) parts.push(`\u52A8\u4F5C\uFF1A${data.action}`);
     if (data.sourceRef) parts.push(`\u6EAF\u6E90\uFF1A${data.sourceRef}`);
+    if (data.file) parts.push(`\u4F4D\u7F6E\uFF1A${data.file}${Number(data.line) > 0 ? `:${Number(data.line)}` : ""}`);
     if (data.notes) parts.push(`\u5907\u6CE8\uFF1A${data.notes}`);
     return parts.join("\uFF1B");
   }
@@ -1123,7 +1118,9 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           label: data.label || node.id,
           expression: node.type === "judge" ? data.condition || "" : data.expr || "",
           action: data.action || "",
-          source: data.sourceRef || ""
+          source: data.sourceRef || "",
+          file: data.file || "",
+          line: Number(data.line) || 0
         });
       }
     });
@@ -1706,9 +1703,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       h("circle", { cx: 19.4, cy: 17.5, r: 1.2, fill: "currentColor", stroke: "none" })
     );
   }
-  function NodeCard({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd }) {
+  function NodeCard({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd, onOpenSource }) {
     const meta = TYPE_META[node.type] || TYPE_META.action;
     const data = node.data || {};
+    const location = sourceLocationOf(node);
     return h(
       "div",
       {
@@ -1734,7 +1732,23 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       node.type === "judge" && data.condition ? h("div", { className: "aimrule-node-line" }, "IF ", h("b", null, data.condition)) : null,
       node.type === "calc" && data.expr ? h("div", { className: "aimrule-node-line" }, data.expr.includes("=") ? null : "= ", h("b", null, data.expr)) : null,
       node.type !== "judge" && node.type !== "calc" && data.action ? h("div", { className: "aimrule-node-line" }, data.action) : null,
-      data.sourceRef ? h("div", { className: "aimrule-node-src" }, "\xA7 ", data.sourceRef) : null,
+      location ? h(
+        "button",
+        {
+          type: "button",
+          className: "aimrule-node-src aimrule-node-src-link",
+          title: `\u6253\u5F00 ${location.file}${location.line > 0 ? `:${location.line}` : ""}`,
+          onMouseDown: (event) => event.stopPropagation(),
+          onClick: (event) => {
+            event.stopPropagation();
+            if (typeof onOpenSource === "function") onOpenSource(location);
+          }
+        },
+        "\xA7 ",
+        baseName(location.file),
+        location.line > 0 ? `:${location.line}` : "",
+        h("span", { className: "aimrule-node-src-go", "aria-hidden": true }, "\u2197")
+      ) : data.sourceRef ? h("div", { className: "aimrule-node-src" }, "\xA7 ", data.sourceRef) : null,
       h("div", {
         className: "aimrule-handle",
         "data-side": "in",
@@ -1843,18 +1857,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
   }
 
   // src/app.jsx
-  function fileToBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = String(reader.result || "");
-        const comma = result.indexOf(",");
-        resolve(comma >= 0 ? result.slice(comma + 1) : "");
-      };
-      reader.onerror = () => reject(reader.error || new Error("\u8BFB\u53D6\u6587\u4EF6\u5931\u8D25"));
-      reader.readAsDataURL(file);
-    });
-  }
   async function request(path, options) {
     const response = await fetch(path, {
       headers: { "content-type": "application/json" },
@@ -2000,6 +2002,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     return null;
   }
   function AimRulePage(props) {
+    const mode = props && props.mode === "tab" ? "tab" : "page";
     const useSessions = props && typeof props.useSessions === "function" ? props.useSessions : null;
     const [sessionId, setSessionId] = useState(() => {
       const explicit = props && typeof props.sessionId === "string" ? props.sessionId : "";
@@ -2072,22 +2075,15 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [nodeMenu, setNodeMenu] = useState(null);
     const [canvasTool, setCanvasTool] = useState("select");
     const [exportTab, setExportTab] = useState("flow.md");
-    const [genForm, setGenForm] = useState({ text: "" });
-    const [composerMenu, setComposerMenu] = useState(false);
-    const [composerPicker, setComposerPicker] = useState(null);
-    const [refNodes, setRefNodes] = useState([]);
-    const [refPaths, setRefPaths] = useState([]);
-    const [nodeFilter, setNodeFilter] = useState("");
+    const [chatDraft, setChatDraft] = useState("");
+    const [chatSending, setChatSending] = useState(false);
+    const [sourcePicker, setSourcePicker] = useState(false);
+    const [sourceTargetId, setSourceTargetId] = useState("");
     const [workspaceEntries, setWorkspaceEntries] = useState([]);
     const [workspaceLoading, setWorkspaceLoading] = useState(false);
     const [workspaceFilter, setWorkspaceFilter] = useState("");
     const [workspaceExpanded, setWorkspaceExpanded] = useState({});
     const [workspaceTruncated, setWorkspaceTruncated] = useState(false);
-    const [workspaceMenu, setWorkspaceMenu] = useState(null);
-    const [transcriptItems, setTranscriptItems] = useState([]);
-    const [transcriptLoading, setTranscriptLoading] = useState(false);
-    const [selectedMessages, setSelectedMessages] = useState([]);
-    const [uploads, setUploads] = useState([]);
     const [testDrafts, setTestDrafts] = useState([]);
     const [aiAppend, setAiAppend] = useState(true);
     const [testDefaults, setTestDefaults] = useState("{}");
@@ -2104,9 +2100,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const savedDocRef = useRef(null);
     const loadedForRef = useRef(null);
     const flowsRef = useRef([]);
-    const filesInputRef = useRef(null);
-    const composerRef = useRef(null);
-    const folderInputRef = useRef(null);
+    const chatInputRef = useRef(null);
     const nodeClipboardRef = useRef(null);
     const moduleWrapRef = useRef(null);
     const moduleDragRef = useRef(false);
@@ -2288,6 +2282,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         }
         request(`/aimrule/api/state${flowQuery}`, { method: "PUT", body: JSON.stringify({ state: doc }) }).then((data) => {
           savedDocRef.current = doc;
+          if (data.state && docRef.current === doc) {
+            docRef.current = data.state;
+            savedDocRef.current = data.state;
+            setDoc(data.state);
+          }
           setSyncState("synced");
           if (Array.isArray(data.flows)) setFlows(data.flows);
         }).catch(() => setSyncState("local"));
@@ -2295,6 +2294,40 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       saveTimerRef.current = timer;
       return () => clearTimeout(timer);
     }, [cacheKey, doc, flowId, flowKey, flowQuery]);
+    useEffect(() => {
+      if (!flowId || props.tabVisible === false || props.autoRefresh === false) return void 0;
+      let alive = true;
+      let polling = false;
+      const timer = setInterval(async () => {
+        if (!alive || polling) return;
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+        if (!docRef.current || savedDocRef.current !== docRef.current) return;
+        polling = true;
+        try {
+          const data = await request(`/aimrule/api/state${flowQuery}`, { method: "GET" });
+          if (!alive) return;
+          const next = data && data.state;
+          if (!next || !Array.isArray(next.nodes)) return;
+          if (savedDocRef.current !== docRef.current) return;
+          if (String(next.updatedAt || "") === String(docRef.current.updatedAt || "")) return;
+          const laid = hasMissingPositions(next) ? layoutState(next) : next;
+          docRef.current = laid;
+          savedDocRef.current = laid;
+          setDoc(laid);
+          setSyncState("synced");
+          setSelection((current2) => current2.filter((id) => laid.nodes.some((node) => node.id === id)));
+          setSelectedEdge((current2) => laid.edges.some((edge) => edge.id === current2) ? current2 : null);
+          notify("\u753B\u5E03\u5DF2\u7531\u4E3B\u5BF9\u8BDD\u66F4\u65B0");
+        } catch {
+        } finally {
+          polling = false;
+        }
+      }, 5e3);
+      return () => {
+        alive = false;
+        clearInterval(timer);
+      };
+    }, [flowId, flowQuery, notify, props.autoRefresh, props.tabVisible]);
     const applyDoc = useCallback((next, options) => {
       const previous = docRef.current;
       if (!previous) {
@@ -2399,7 +2432,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       const onWheel = (event) => {
         const target = event.target;
         if (target && typeof target.closest === "function" && target.closest(
-          ".aimrule-composer, .aimrule-composer-mask, .aimrule-composer-menu, .aimrule-composer-picker, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast"
+          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast"
         )) {
           return;
         }
@@ -2505,23 +2538,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         return true;
       },
       [applyDoc, notify]
-    );
-    const addNodesToComposer = useCallback(
-      (ids) => {
-        const current2 = docRef.current;
-        const valid = (ids || []).filter((id) => current2 && current2.nodes.some((node) => node.id === id));
-        if (valid.length === 0) return;
-        setRefNodes((existing) => Array.from(/* @__PURE__ */ new Set([...existing, ...valid])));
-        setNodeMenu(null);
-        setCanvasMenu(null);
-        setComposerMenu(false);
-        setComposerPicker(null);
-        setTimeout(() => {
-          if (composerRef.current) composerRef.current.focus();
-        }, 30);
-        notify(`\u5DF2\u52A0\u5165\u5BF9\u8BDD\u6846 ${valid.length} \u4E2A\u8282\u70B9`);
-      },
-      [notify]
     );
     const addEdge = useCallback(
       (source, target) => {
@@ -2720,7 +2736,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const onStageDoubleClick = useCallback(
       (event) => {
         if (event.target.closest && event.target.closest(
-          ".aimrule-composer, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes, [data-node-id], [data-edge-id]"
+          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes, [data-node-id], [data-edge-id]"
         )) {
           return;
         }
@@ -2741,7 +2757,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         if (event.button === 2) return;
         if (event.target.closest && (event.target.closest("[data-node-id]") || event.target.closest("[data-edge-id]"))) return;
         if (event.target.closest && event.target.closest(
-          ".aimrule-composer, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
+          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
         )) {
           return;
         }
@@ -2823,7 +2839,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const onStageContextMenu = useCallback(
       (event) => {
         if (event.target.closest && event.target.closest(
-          ".aimrule-composer, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
+          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
         )) {
           return;
         }
@@ -2908,74 +2924,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       },
       [applyDoc, drill]
     );
-    const addFiles = useCallback((fileList) => {
-      const incoming = Array.from(fileList || []);
-      if (incoming.length === 0) return;
-      const next = [...uploads];
-      let total = next.reduce((sum, item) => sum + item.size, 0);
-      let skipped = 0;
-      for (const file of incoming) {
-        if (next.length >= 200) {
-          skipped += 1;
-          continue;
-        }
-        if (file.size > 2e7 || total + file.size > 3e7) {
-          skipped += 1;
-          continue;
-        }
-        const path2 = file.webkitRelativePath || file.name;
-        if (next.some((item) => item.path === path2 && item.size === file.size && item.lastModified === file.lastModified)) continue;
-        next.push({
-          key: `${path2}:${file.size}:${file.lastModified}:${Math.random().toString(36).slice(2, 6)}`,
-          name: file.name,
-          path: path2,
-          size: file.size,
-          lastModified: file.lastModified || 0,
-          file
-        });
-        total += file.size;
-      }
-      setUploads(next);
-      if (next.length > uploads.length) notify(`\u5DF2\u6DFB\u52A0 ${next.length - uploads.length} \u4E2A\u6587\u4EF6`);
-      if (skipped > 0) notify(`${skipped} \u4E2A\u6587\u4EF6\u88AB\u8DF3\u8FC7\uFF08\u5355\u4E2A 20MB / \u603B\u8BA1 30MB / \u6700\u591A 200 \u4E2A\uFF09`, "error");
-    }, [notify, uploads]);
-    const removeFile = useCallback((key) => {
-      setUploads((current2) => current2.filter((item) => item.key !== key));
-    }, []);
-    const toggleMessage = useCallback((index) => {
-      setSelectedMessages(
-        (current2) => current2.includes(index) ? current2.filter((item) => item !== index) : [...current2, index].sort((a, b) => a - b)
-      );
-    }, []);
-    const selectAllMessages = useCallback(() => {
-      setSelectedMessages(transcriptItems.map((_, index) => index));
-    }, [transcriptItems]);
-    const clearMessages = useCallback(() => {
-      setSelectedMessages([]);
-    }, []);
-    const loadChatRefs = useCallback(async () => {
-      if (transcriptLoading) return;
-      if (!sessionId) {
-        setTranscriptItems([]);
-        setSelectedMessages([]);
-        return;
-      }
-      setTranscriptLoading(true);
-      setError("");
-      try {
-        const data = await request("/aimrule/api/transcript", {
-          method: "POST",
-          body: JSON.stringify({ sessionId, maxChars: 24e3 })
-        });
-        const items = Array.isArray(data.items) ? data.items : [];
-        setTranscriptItems(items);
-        setSelectedMessages(items.map((_, index) => index));
-      } catch (caught) {
-        setError(caught.message || "\u8BFB\u53D6\u5BF9\u8BDD\u8BB0\u5F55\u5931\u8D25");
-      } finally {
-        setTranscriptLoading(false);
-      }
-    }, [sessionId, transcriptLoading]);
     const loadWorkspaceRefs = useCallback(async () => {
       if (workspaceLoading) return;
       setWorkspaceLoading(true);
@@ -2994,129 +2942,90 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         setWorkspaceLoading(false);
       }
     }, [workspaceLoading, workspaceQuery]);
-    const openComposerPicker = useCallback((kind) => {
-      setComposerMenu(false);
-      setComposerPicker(kind);
-      setNodeFilter("");
-      setWorkspaceFilter("");
-      if (kind === "chat") loadChatRefs();
-      if (kind === "workspace") loadWorkspaceRefs();
-    }, [loadChatRefs, loadWorkspaceRefs]);
-    const toggleNodeRef = useCallback((id) => {
-      setRefNodes((current2) => current2.includes(id) ? current2.filter((item) => item !== id) : [...current2, id]);
-    }, []);
-    const togglePathRef = useCallback((entry) => {
-      setRefPaths((current2) => {
-        if (current2.some((item) => item.path === entry.path)) return current2.filter((item) => item.path !== entry.path);
-        const covered = current2.some((item) => item.type === "dir" && entry.path.startsWith(`${item.path}/`));
-        if (covered) return current2;
-        if (entry.type === "dir") {
-          return [...current2.filter((item) => !item.path.startsWith(`${entry.path}/`)), { path: entry.path, type: "dir" }];
+    const openSourcePicker = useCallback(
+      (nodeId) => {
+        setSourceTargetId(nodeId || "");
+        setSourcePicker(true);
+        setWorkspaceFilter("");
+        if (workspaceEntries.length === 0) loadWorkspaceRefs();
+      },
+      [loadWorkspaceRefs, workspaceEntries.length]
+    );
+    const openSourceLocation = useCallback(
+      (location) => {
+        const target = location && location.file ? location : null;
+        if (!target) {
+          notify("\u8FD9\u4E2A\u8282\u70B9\u8FD8\u6CA1\u6709\u8BB0\u5F55\u4EE3\u7801\u6216\u6587\u6863\u4F4D\u7F6E", "error");
+          return;
         }
-        return [...current2, { path: entry.path, type: "file" }];
-      });
-    }, []);
-    const submitComposer = useCallback(async () => {
-      if (busy) return;
-      const current2 = docRef.current;
-      if (!current2) return;
-      const typed = genForm.text.trim();
-      const hasRefs = refNodes.length > 0 || selectedMessages.length > 0 || refPaths.length > 0 || uploads.length > 0;
-      if (!typed && !hasRefs) {
-        notify("\u8BF7\u8F93\u5165\u8981\u6C42\uFF0C\u6216\u7528 \uFF0B \u5F15\u7528\u8282\u70B9\u3001\u5BF9\u8BDD\u8BB0\u5F55\u3001\u5DE5\u4F5C\u533A\u6587\u4EF6", "error");
+        if (typeof props.openSource !== "function") {
+          notify("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u6253\u5F00\u5DE5\u4F5C\u533A\u6587\u4EF6", "error");
+          return;
+        }
+        try {
+          props.openSource(target);
+        } catch (caught) {
+          notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u5931\u8D25", "error");
+        }
+      },
+      [notify, props]
+    );
+    const openWorkspaceTree = useCallback(() => {
+      if (typeof props.openFileTree !== "function") {
+        notify("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811", "error");
         return;
       }
-      setBusy("generate");
+      try {
+        props.openFileTree();
+      } catch (caught) {
+        notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u6811\u5931\u8D25", "error");
+      }
+    }, [notify, props]);
+    const sendChat = useCallback(async () => {
+      const text = chatDraft.trim();
+      if (!text || chatSending) return;
+      if (typeof props.sendToConversation !== "function") {
+        notify("\u4E3B\u5BF9\u8BDD\u63A5\u53E3\u4E0D\u53EF\u7528\uFF0C\u8BF7\u76F4\u63A5\u5728\u5DE6\u4FA7\u804A\u5929\u6846\u8F93\u5165", "error");
+        return;
+      }
+      const current2 = docRef.current;
+      const selected = current2 ? current2.nodes.filter((node) => selectionRef.current.includes(node.id)).map((node) => ({ id: node.id, type: node.type, label: node.data && node.data.label || node.id })) : [];
+      setChatSending(true);
       setError("");
       try {
-        const sections = [];
-        if (refNodes.length > 0) {
-          const context = nodeContextText(current2, refNodes);
-          if (context) sections.push(`## \u5F15\u7528\u753B\u5E03
-${context}`);
-        }
-        if (selectedMessages.length > 0) {
-          const chat = [...selectedMessages].sort((a, b) => a - b).map((index) => transcriptItems[index]).filter(Boolean).map((item) => `\u3010${item.role}\u3011
-${item.text}`).join("\n\n");
-          if (chat) sections.push(`## \u5BF9\u8BDD\u8BB0\u5F55
-${chat}`);
-        }
-        if (refPaths.length > 0) {
-          const data2 = await request("/aimrule/api/ingest", {
-            method: "POST",
-            body: JSON.stringify({ project, paths: refPaths.map((item) => item.path) })
-          });
-          if (data2.text) sections.push(`## \u5DE5\u4F5C\u533A\u6587\u4EF6
-${data2.text}`);
-        }
-        if (uploads.length > 0) {
-          const payload = [];
-          for (const item of uploads) {
-            const data2 = await fileToBase64(item.file);
-            if (data2) payload.push({ name: item.path || item.name, data: data2 });
-          }
-          if (payload.length > 0) {
-            const data2 = await request("/aimrule/api/ingest", {
-              method: "POST",
-              body: JSON.stringify({ files: payload })
-            });
-            if (data2.text) sections.push(`## \u4E0A\u4F20\u9644\u4EF6
-${data2.text}`);
-          }
-        }
-        const source = sections.join("\n\n");
-        const text = source || typed;
-        const instruction = source ? typed : "";
-        if (text.trim().length < 10 && instruction.length < 1) throw new Error("\u8BF7\u8865\u5145\u81F3\u5C11 10 \u4E2A\u5B57\u7684\u6750\u6599\uFF0C\u6216\u5199\u6E05\u63D0\u70BC\u8981\u6C42");
-        const typedLooksLikeCode = /(^|\n)\s*(?:export\s+)?(?:async\s+)?(?:function|class|def)\s+\w+/.test(typed) || /(^|\n)\s*(?:export\s+)?(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*=>/.test(typed);
-        const codeSource = refPaths.some((item) => isCodeFilePath(item.path)) || uploads.some((item) => isCodeFilePath(item.path || item.name)) || typedLooksLikeCode;
-        const data = await request("/aimrule/api/generate", {
-          method: "POST",
-          body: JSON.stringify({
-            text: text.length > 6e4 ? text.slice(-6e4) : text,
-            instruction,
-            mode: "merge",
-            project,
-            flow: flowId,
-            ...codeSource ? { kind: "code" } : {}
-          })
+        await props.sendToConversation(text, {
+          flowId,
+          project,
+          flowName: current2 && current2.project ? current2.project.name : "",
+          selection: selected
         });
-        let next = data.state;
-        if (hasMissingPositions(next)) next = layoutState(next);
-        applyDoc(next);
-        setFocusId(null);
-        setSelection([]);
-        setTimeout(fitView, 40);
-        setGenForm({ text: "" });
-        setRefNodes([]);
-        setSelectedMessages([]);
-        setRefPaths([]);
-        setUploads([]);
-        setComposerPicker(null);
-        setComposerMenu(false);
-        notify(`\u5DF2\u751F\u6210 ${next.nodes.length} \u4E2A\u8282\u70B9\u3001${next.edges.length} \u6761\u8FDE\u7EBF${data.attempts > 1 ? `\uFF08\u7B2C ${data.attempts} \u6B21\u901A\u8FC7\u6821\u9A8C\uFF09` : ""}`);
-        setNotes(Array.isArray(data.notes) ? data.notes : []);
-        if (Array.isArray(data.flows)) setFlows(data.flows);
+        setChatDraft("");
+        notify("\u5DF2\u53D1\u9001\u5230 Harness \u4E3B\u5BF9\u8BDD");
       } catch (caught) {
-        setError(caught.message || "\u751F\u6210\u5931\u8D25");
+        setError(caught.message || "\u53D1\u9001\u5230\u4E3B\u5BF9\u8BDD\u5931\u8D25");
       } finally {
-        setBusy("");
+        setChatSending(false);
       }
-    }, [applyDoc, busy, fitView, flowId, genForm, notify, project, refNodes, refPaths, selectedMessages, transcriptItems, uploads]);
+    }, [chatDraft, chatSending, flowId, notify, project, props]);
+    const askAboutNodes = useCallback((ids) => {
+      const current2 = docRef.current;
+      const nodes = (Array.isArray(ids) ? ids : []).map((id) => current2 ? current2.nodes.find((node) => node.id === id) : null).filter(Boolean);
+      if (nodes.length === 0) return;
+      const mentions = nodes.map((node) => `@${node.data && node.data.label || node.id}`).join(" ");
+      setChatDraft((existing) => existing.trim() ? `${existing.trim()} ${mentions}` : `\u8BF7\u89E3\u91CA\u5E76\u5B8C\u5584\u8FD9\u4E9B\u8282\u70B9\uFF1A${mentions}`);
+      setSelection(nodes.map((node) => node.id));
+      setSelectedEdge(null);
+      setNodeMenu(null);
+      setCanvasMenu(null);
+      setTimeout(() => {
+        if (chatInputRef.current) chatInputRef.current.focus();
+      }, 30);
+    }, []);
     useEffect(() => {
-      if (selection.length > 0 || selectedEdge) {
-        setComposerMenu(false);
-        setComposerPicker(null);
-      }
-    }, [selection, selectedEdge]);
-    useEffect(() => {
-      setRefNodes([]);
-      setRefPaths([]);
-      setGenForm({ text: "" });
-      setComposerMenu(false);
-      setComposerPicker(null);
-      setSelectedMessages([]);
-      setUploads([]);
+      setChatDraft("");
+      setSourcePicker(false);
+      setSourceTargetId("");
+      setWorkspaceEntries([]);
       setNotes([]);
       setError("");
     }, [flowId]);
@@ -3124,13 +3033,11 @@ ${data2.text}`);
       const next = props && typeof props.sessionId === "string" ? props.sessionId : "";
       if (!next || next === sessionId) return;
       setSessionId(next);
-      setSelectedMessages([]);
-      setTranscriptItems([]);
-      setUploads([]);
+      setChatDraft("");
+      setSourcePicker(false);
+      setSourceTargetId("");
+      setWorkspaceEntries([]);
       setNotes([]);
-      setRefNodes([]);
-      setRefPaths([]);
-      setGenForm({ text: "" });
       setError("");
     }, [props.sessionId, sessionId]);
     const createFlow = useCallback(async () => {
@@ -3418,12 +3325,6 @@ ${data2.text}`);
     );
     const onStageDragOver = useCallback(
       (event) => {
-        const types = Array.from(event.dataTransfer && event.dataTransfer.types || []);
-        if (types.includes("Files")) {
-          event.preventDefault();
-          if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-          return;
-        }
         if (!draggingModule) return;
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
@@ -3432,12 +3333,6 @@ ${data2.text}`);
     );
     const onStageDrop = useCallback(
       (event) => {
-        const files2 = event.dataTransfer && event.dataTransfer.files;
-        if (files2 && files2.length > 0) {
-          event.preventDefault();
-          addFiles(files2);
-          return;
-        }
         if (!draggingModule) return;
         event.preventDefault();
         const point = toWorld(event.clientX, event.clientY);
@@ -3445,7 +3340,7 @@ ${data2.text}`);
         setDraggingModule(null);
         insertModule(entry, point);
       },
-      [addFiles, draggingModule, insertModule, toWorld]
+      [draggingModule, insertModule, toWorld]
     );
     const parseObject = (text, label) => {
       let value;
@@ -3620,11 +3515,6 @@ ${data2.text}`);
     );
     useEffect(() => {
       const onKeyDown = (event) => {
-        if (workspaceMenu && event.key === "Escape") {
-          event.preventDefault();
-          setWorkspaceMenu(null);
-          return;
-        }
         const target = event.target;
         const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
         if (tag === "input" || tag === "textarea" || tag === "select" || target && target.isContentEditable) return;
@@ -3638,7 +3528,7 @@ ${data2.text}`);
           return;
         }
         if (event.key.startsWith("Arrow") && selectionRef.current.length > 0) {
-          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || composerMenu || composerPicker || modulePanel || toolsMenu) return;
+          if (modal || addMenu || canvasMenu || nodeMenu || flowMenu || moreMenu || sourcePicker || modulePanel || toolsMenu) return;
           event.preventDefault();
           const step = event.shiftKey ? 10 : 1;
           nudgeSelection(
@@ -3649,16 +3539,14 @@ ${data2.text}`);
         }
         if (event.key === "Escape") {
           const hadOverlay = Boolean(
-            modal || selection.length > 0 || selectedEdge || composerMenu || composerPicker || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || workspaceMenu
+            modal || selection.length > 0 || selectedEdge || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || sourcePicker
           );
           setSelection([]);
           setSelectedEdge(null);
           setModal(null);
           setCanvasMenu(null);
           setNodeMenu(null);
-          setWorkspaceMenu(null);
-          setComposerMenu(false);
-          setComposerPicker(null);
+          setSourcePicker(false);
           setModulePanel(false);
           setToolsMenu(false);
           setFlowMenu(false);
@@ -3695,7 +3583,7 @@ ${data2.text}`);
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
       };
-    }, [addMenu, canvasMenu, composerMenu, composerPicker, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, toolsMenu, undo, workspaceMenu]);
+    }, [addMenu, canvasMenu, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, sourcePicker, toolsMenu, undo]);
     const workspaceTree = useMemo(
       () => filterWorkspaceTree(buildWorkspaceTree(workspaceEntries), workspaceFilter),
       [workspaceEntries, workspaceFilter]
@@ -3722,28 +3610,26 @@ ${data2.text}`);
     const handleWorkspaceToggle = useCallback((entry, expanded) => {
       setWorkspaceExpanded((state) => ({ ...state, [entry.path]: expanded }));
     }, []);
+    const sourceTarget = useMemo(
+      () => doc && sourceTargetId ? doc.nodes.find((node) => node.id === sourceTargetId) || null : null,
+      [doc, sourceTargetId]
+    );
     const handleWorkspaceOpen = useCallback(
       (entry) => {
-        togglePathRef({ path: entry.path, type: "file" });
+        const kind = entry ? entry.type || entry.meta && entry.meta.kind : "";
+        if (!entry || kind !== "file" || !sourceTargetId) return;
+        patchNode(sourceTargetId, { file: entry.path, line: 1, endLine: 1 });
+        setSourcePicker(false);
+        notify(`\u5DF2\u628A ${entry.path} \u8BBE\u4E3A\u8282\u70B9\u6765\u6E90`);
       },
-      [togglePathRef]
+      [notify, patchNode, sourceTargetId]
     );
-    const openWorkspaceMenu = useCallback((event, entry) => {
-      if (!event || typeof event.preventDefault !== "function") return;
-      event.preventDefault();
-      event.stopPropagation();
-      const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1280;
-      const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
-      const x = Math.max(8, Math.min(Number(event.clientX) || 8, viewportWidth - 236));
-      const y = Math.max(8, Math.min(Number(event.clientY) || 8, viewportHeight - 110));
-      setWorkspaceMenu({ entry, x, y });
+    const ignoreWorkspaceMenu = useCallback((event) => {
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
     }, []);
     const workspaceRowTriggerProps = useCallback(
-      (entry, kind) => ({
-        onContextMenu: (event) => openWorkspaceMenu(event, entry),
-        title: kind === "directory" ? "\u53F3\u952E\u6DFB\u52A0\u6587\u4EF6\u5939\u5230\u5BF9\u8BDD\u6846" : "\u70B9\u51FB\u6216\u53F3\u952E\u6DFB\u52A0\u6587\u4EF6\u5230\u5BF9\u8BDD\u6846"
-      }),
-      [openWorkspaceMenu]
+      (entry, kind) => kind === "directory" ? { title: "\u5C55\u5F00\u6216\u6536\u8D77\u6587\u4EF6\u5939" } : { title: "\u70B9\u51FB\u9009\u4E3A\u8282\u70B9\u6765\u6E90" },
+      []
     );
     const workspaceTreeInput = useMemo(
       () => ({
@@ -3765,11 +3651,10 @@ ${data2.text}`);
       ]
     );
     const workspaceSelection = useMemo(() => {
-      const direct = new Set(refPaths.map((item) => item.path));
-      const selectedDirs = refPaths.filter((item) => item.type === "dir").map((item) => item.path);
-      const refState = (path2) => direct.has(path2) ? "direct" : selectedDirs.some((dir) => path2.startsWith(dir === "/" ? dir : `${dir}/`)) ? "covered" : "none";
+      const current2 = sourceTarget && sourceTarget.data && sourceTarget.data.file || "";
+      const refState = (path2) => current2 && path2 === current2 ? "direct" : "none";
       return { refState, counts: workspaceFileCounts };
-    }, [refPaths, workspaceFileCounts]);
+    }, [sourceTarget, workspaceFileCounts]);
     const setAllWorkspaceExpanded = (open) => {
       const next = {};
       for (const path2 of workspaceDirPaths) next[path2] = open;
@@ -3824,7 +3709,7 @@ ${data2.text}`);
       return counts;
     }, [doc]);
     if (!doc) {
-      return h("div", { className: "aimrule-root" }, h("style", null, CSS), h("div", { className: "aimrule-loading" }, "\u6B63\u5728\u52A0\u8F7D AimRule \u753B\u5E03\u2026"));
+      return h("div", { className: `aimrule-root${mode === "tab" ? " aimrule-root-tab" : ""}`, "data-mode": mode }, h("style", null, CSS), h("div", { className: "aimrule-loading" }, "\u6B63\u5728\u52A0\u8F7D AimRule \u753B\u5E03\u2026"));
     }
     const current = doc;
     const positions = new Map(visible.map((node) => [node.id, posOf(node)]));
@@ -3833,16 +3718,15 @@ ${data2.text}`);
     const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
     const selectedEdgeObj = selectedEdge ? current.edges.find((edge) => edge.id === selectedEdge) || null : null;
     const path = focusId ? pathOf(current, focusId) : [];
-    const workspaceMenuState = workspaceMenu ? workspaceSelection.refState(workspaceMenu.entry.path) : "none";
     const renderWorkspaceTree = () => {
       const fallback = h(WorkspaceFileTreeFallback, {
         nodes: workspaceTree,
         filter: workspaceFilter,
         expanded: workspaceExpanded,
         refState: workspaceSelection.refState,
-        togglePath: togglePathRef,
+        togglePath: handleWorkspaceOpen,
         toggleExpanded: setWorkspaceExpanded,
-        openMenu: openWorkspaceMenu
+        openMenu: ignoreWorkspaceMenu
       });
       const renderFactorySlot = props && props.renderFactorySlot;
       if (typeof renderFactorySlot !== "function") return fallback;
@@ -3919,7 +3803,6 @@ ${data2.text}`);
     const historyFlows = [...flows].sort(
       (a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
     );
-    const composerReady = genForm.text.trim().length > 0 || refNodes.length > 0 || selectedMessages.length > 0 || refPaths.length > 0 || uploads.length > 0;
     const nodeRect = (id) => {
       const position = positions.get(id) || { x: 0, y: 0 };
       return { x: position.x, y: position.y };
@@ -3931,7 +3814,7 @@ ${data2.text}`);
     const edgeTargetLabel = edgeTargetNode ? edgeTargetNode.data && edgeTargetNode.data.label || edgeTargetNode.id : "";
     return h(
       "div",
-      { className: "aimrule-root" },
+      { className: `aimrule-root${mode === "tab" ? " aimrule-root-tab" : ""}`, "data-mode": mode },
       h("style", null, CSS),
       useSessions && !sessionId ? h(SessionWatcher, { useSessions, onResolve: setSessionId }) : null,
       h(
@@ -4298,7 +4181,7 @@ ${data2.text}`);
                     },
                     "\u5B8C\u6574\u6A21\u5757\u5E93"
                   ),
-                  h("span", { className: "aimrule-composer-hint", style: { marginLeft: "auto" } }, `${modules.length} \u4E2A\u6A21\u5757`)
+                  h("span", { className: "aimrule-chatbar-hint", style: { marginLeft: "auto" } }, `${modules.length} \u4E2A\u6A21\u5757`)
                 )
               ) : null
             ),
@@ -4552,7 +4435,8 @@ ${data2.text}`);
                   }
                 },
                 onConnectStart: beginConnect,
-                onConnectEnd: finishConnect
+                onConnectEnd: finishConnect,
+                onOpenSource: openSourceLocation
               })
             )
           ),
@@ -4564,7 +4448,7 @@ ${data2.text}`);
             h(
               "p",
               null,
-              focusId ? "\u4ECE\u753B\u5E03\u5DE5\u5177\u6761\u300C\uFF0B\u300D\u6DFB\u52A0\u8282\u70B9\uFF0C\u6216\u56DE\u5230\u6839\u753B\u5E03\u628A\u5DF2\u6709\u8282\u70B9\u5C01\u88C5\u8FDB\u6765\u3002" : "\u5728\u4E0B\u65B9\u63CF\u8FF0\u76EE\u6807\uFF0C\u7528 \uFF0B \u5F15\u7528\u8282\u70B9\u3001\u5BF9\u8BDD\u8BB0\u5F55\u6216\u5DE5\u4F5C\u533A\u6587\u4EF6\uFF1B\u4E5F\u53EF\u4EE5\u76F4\u63A5\u7C98\u8D34\u539F\u6587\u3002\u7A7A\u767D\u5904\u62D6\u62FD\u6846\u9009\uFF1B\u70B9\u624B\u5F62\u5DE5\u5177\u6216\u6309\u4F4F\u7A7A\u683C\u62D6\u62FD\u753B\u5E03\u3002"
+              focusId ? "\u4ECE\u753B\u5E03\u5DE5\u5177\u6761\u300C\uFF0B\u300D\u6DFB\u52A0\u8282\u70B9\uFF0C\u6216\u56DE\u5230\u6839\u753B\u5E03\u628A\u5DF2\u6709\u8282\u70B9\u5C01\u88C5\u8FDB\u6765\u3002" : "\u5728\u5DE6\u4FA7\u4E3B\u5BF9\u8BDD\u91CC\u63CF\u8FF0\u4E1A\u52A1\u89C4\u5219\uFF0CAgent \u4F1A\u751F\u6210\u5E76\u66F4\u65B0\u8FD9\u5F20\u753B\u5E03\uFF1B\u4E5F\u53EF\u4EE5\u624B\u52A8\u6DFB\u52A0\u8282\u70B9\uFF0C\u6216\u8F7D\u5165\u793A\u4F8B\u3002\u7A7A\u767D\u5904\u62D6\u62FD\u6846\u9009\uFF1B\u70B9\u624B\u5F62\u5DE5\u5177\u6216\u6309\u4F4F\u7A7A\u683C\u62D6\u62FD\u753B\u5E03\u3002"
             ),
             focusId ? null : h(
               "button",
@@ -4576,365 +4460,27 @@ ${data2.text}`);
                 }
               },
               "\u8F7D\u5165\u793A\u4F8B"
+            ),
+            focusId ? null : h(
+              "button",
+              {
+                className: "aimrule-hero-link",
+                onClick: () => {
+                  if (chatInputRef.current) chatInputRef.current.focus();
+                }
+              },
+              "\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u63CF\u8FF0 \u2192"
             )
           ) : null,
           marquee ? h("div", { className: "aimrule-marquee", style: { left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h } }) : null,
-          composerMenu || composerPicker ? h("div", {
-            className: "aimrule-composer-mask",
-            onClick: () => {
-              setComposerMenu(false);
-              setComposerPicker(null);
-            }
-          }) : null,
-          modal === null ? h(
-            "div",
-            { className: "aimrule-composer" },
-            refNodes.length > 0 || refPaths.length > 0 || selectedMessages.length > 0 || uploads.length > 0 ? h(
-              "div",
-              { className: "aimrule-composer-chips" },
-              ...refNodes.map((id) => {
-                const node = nodeMap.get(id);
-                if (!node) return null;
-                const meta = TYPE_META[node.type] || TYPE_META.action;
-                return h(
-                  "span",
-                  { key: `node:${id}`, className: "aimrule-composer-chip" },
-                  h("span", { className: "aimrule-dot", style: { background: meta.color } }),
-                  `@${node.data && node.data.label || id}`,
-                  h("button", { title: "\u79FB\u9664", onClick: () => toggleNodeRef(id) }, "\u2715")
-                );
-              }),
-              ...refPaths.map(
-                (item) => h(
-                  "span",
-                  { key: `path:${item.path}`, className: "aimrule-composer-chip" },
-                  item.type === "dir" ? "\u25A6" : "\xA7",
-                  item.path,
-                  h("button", { title: "\u79FB\u9664", onClick: () => setRefPaths((current2) => current2.filter((entry) => entry.path !== item.path)) }, "\u2715")
-                )
-              ),
-              selectedMessages.length > 0 ? h(
-                "span",
-                { className: "aimrule-composer-chip" },
-                "\u25CC",
-                `\u5BF9\u8BDD ${selectedMessages.length} \u6761`,
-                h("button", { title: "\u79FB\u9664", onClick: () => setSelectedMessages([]) }, "\u2715")
-              ) : null,
-              ...uploads.map(
-                (item) => h(
-                  "span",
-                  { key: item.key, className: "aimrule-composer-chip" },
-                  "\u21A5",
-                  item.path || item.name,
-                  h("button", { title: "\u79FB\u9664", onClick: () => removeFile(item.key) }, "\u2715")
-                )
-              )
-            ) : null,
-            h(
-              "div",
-              { className: "aimrule-composer-box" },
-              h("textarea", {
-                ref: composerRef,
-                className: "aimrule-composer-input",
-                rows: 1,
-                value: genForm.text,
-                placeholder: "\u63CF\u8FF0\u89C4\u5219\uFF0C\u6216\u7528 \uFF0B \u5F15\u7528\u8282\u70B9\u3001\u5BF9\u8BDD\u8BB0\u5F55\u3001\u5DE5\u4F5C\u533A\u6587\u4EF6\u2026",
-                onChange: (event) => setGenForm({ ...genForm, text: event.target.value }),
-                onKeyDown: (event) => {
-                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    submitComposer();
-                  }
-                }
-              }),
-              h(
-                "div",
-                { className: "aimrule-composer-bar" },
-                h(
-                  "div",
-                  { className: "aimrule-composer-tools" },
-                  h(
-                    "button",
-                    {
-                      className: "aimrule-composer-add",
-                      title: "\u6DFB\u52A0\u5F15\u7528\u6216\u9644\u4EF6",
-                      "aria-label": "\u6DFB\u52A0\u5F15\u7528\u6216\u9644\u4EF6",
-                      onClick: () => setComposerMenu((open) => !open)
-                    },
-                    h(
-                      "svg",
-                      { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": true },
-                      h("path", {
-                        d: "M8 3v10M3 8h10",
-                        fill: "none",
-                        stroke: "currentColor",
-                        strokeWidth: 1.5,
-                        strokeLinecap: "round"
-                      })
-                    )
-                  )
-                ),
-                h(
-                  "div",
-                  { className: "aimrule-composer-trailing" },
-                  h(
-                    "button",
-                    {
-                      className: "aimrule-composer-send",
-                      title: "\u751F\u6210",
-                      "aria-label": "\u751F\u6210",
-                      onClick: submitComposer,
-                      disabled: busy === "generate" || !composerReady
-                    },
-                    busy === "generate" ? "\u2026" : h(
-                      "svg",
-                      { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": true },
-                      h("path", {
-                        d: "M8 12.5V3.5M4.4 7.1 8 3.5l3.6 3.6",
-                        fill: "none",
-                        stroke: "currentColor",
-                        strokeWidth: 1.7,
-                        strokeLinecap: "round",
-                        strokeLinejoin: "round"
-                      })
-                    )
-                  )
-                )
-              )
-            ),
-            h(
-              "div",
-              { className: "aimrule-composer-foot" },
-              h("span", { className: "aimrule-spacer" }),
-              h(
-                "span",
-                { className: "aimrule-composer-hint" },
-                busy === "generate" ? "\u6B63\u5728\u63D0\u70BC\u2026" : "Enter \u751F\u6210 \xB7 Shift+Enter \u6362\u884C"
-              )
-            ),
-            h("input", {
-              ref: filesInputRef,
-              type: "file",
-              multiple: true,
-              style: { display: "none" },
-              onChange: (event) => {
-                addFiles(event.target.files);
-                event.target.value = "";
-              }
-            }),
-            h("input", {
-              ref: folderInputRef,
-              type: "file",
-              multiple: true,
-              webkitdirectory: "",
-              directory: "",
-              style: { display: "none" },
-              onChange: (event) => {
-                addFiles(event.target.files);
-                event.target.value = "";
-              }
-            }),
-            composerMenu ? h(
-              "div",
-              { className: "aimrule-composer-menu" },
-              h(
-                "button",
-                { className: "aimrule-composer-menu-item", onClick: () => {
-                  setComposerMenu(false);
-                  if (filesInputRef.current) filesInputRef.current.click();
-                } },
-                h("span", { className: "aimrule-menu-glyph" }, "\u21A5"),
-                "\u4E0A\u4F20\u9644\u4EF6"
-              ),
-              h(
-                "button",
-                { className: "aimrule-composer-menu-item", onClick: () => {
-                  setComposerMenu(false);
-                  if (folderInputRef.current) folderInputRef.current.click();
-                } },
-                h("span", { className: "aimrule-menu-glyph" }, "\u21A5"),
-                "\u4E0A\u4F20\u6587\u4EF6\u5939"
-              ),
-              h("div", { className: "aimrule-flow-menu-sep" }),
-              h(
-                "button",
-                { className: "aimrule-composer-menu-item", onClick: () => openComposerPicker("workspace") },
-                h("span", { className: "aimrule-menu-glyph" }, "\u2302"),
-                "\u5DE5\u4F5C\u533A\u6587\u4EF6"
-              ),
-              h(
-                "button",
-                { className: "aimrule-composer-menu-item", onClick: () => openComposerPicker("chat") },
-                h("span", { className: "aimrule-menu-glyph" }, "\u25CC"),
-                "\u5BF9\u8BDD\u8BB0\u5F55"
-              ),
-              h(
-                "button",
-                { className: "aimrule-composer-menu-item", onClick: () => openComposerPicker("nodes") },
-                h("span", { className: "aimrule-menu-glyph" }, "\u2B21"),
-                "\u6D41\u7A0B\u56FE\u8282\u70B9"
-              )
-            ) : null,
-            composerPicker ? h(
-              "div",
-              { className: "aimrule-composer-picker" },
-              h(
-                "div",
-                { className: "aimrule-picker-head" },
-                h(
-                  "b",
-                  null,
-                  composerPicker === "nodes" ? "\u5F15\u7528\u6D41\u7A0B\u56FE\u8282\u70B9" : composerPicker === "chat" ? "\u5F15\u7528\u5BF9\u8BDD\u8BB0\u5F55" : "\u5F15\u7528\u5DE5\u4F5C\u533A\u6587\u4EF6/\u6587\u4EF6\u5939"
-                ),
-                composerPicker === "workspace" && workspaceDirPaths.length > 0 ? h(
-                  "button",
-                  {
-                    className: "aimrule-btn",
-                    "data-kind": "ghost",
-                    disabled: workspaceLoading,
-                    onClick: () => setAllWorkspaceExpanded(!workspaceAllOpen)
-                  },
-                  workspaceAllOpen ? "\u5168\u90E8\u6536\u8D77" : "\u5168\u90E8\u5C55\u5F00"
-                ) : null,
-                h("button", { className: "aimrule-btn", "data-kind": "ghost", onClick: () => setComposerPicker(null) }, "\u2715")
-              ),
-              composerPicker === "nodes" ? h(
-                "div",
-                { className: "aimrule-picker-body" },
-                h("input", {
-                  className: "aimrule-input",
-                  value: nodeFilter,
-                  placeholder: "\u641C\u7D22\u8282\u70B9\u6216\u6A21\u5757\u2026",
-                  onChange: (event) => setNodeFilter(event.target.value)
-                }),
-                h(
-                  "div",
-                  { className: "aimrule-picker-list" },
-                  ...current.nodes.filter((node) => {
-                    const query = nodeFilter.trim().toLowerCase();
-                    if (!query) return true;
-                    return `${node.data && node.data.label || ""} ${node.id} ${node.type}`.toLowerCase().includes(query);
-                  }).map((node) => {
-                    const meta = TYPE_META[node.type] || TYPE_META.action;
-                    return h(
-                      "label",
-                      { key: node.id, className: "aimrule-picker-row" },
-                      h("input", {
-                        type: "checkbox",
-                        checked: refNodes.includes(node.id),
-                        onChange: () => toggleNodeRef(node.id)
-                      }),
-                      h("span", { className: "aimrule-dot", style: { background: meta.color } }),
-                      h("span", { className: "aimrule-picker-label" }, node.data && node.data.label || node.id),
-                      h("span", { className: "aimrule-picker-meta" }, meta.label)
-                    );
-                  })
-                )
-              ) : composerPicker === "chat" ? h(
-                "div",
-                { className: "aimrule-picker-body" },
-                transcriptLoading ? h("p", { className: "aimrule-hint" }, "\u6B63\u5728\u8BFB\u53D6\u5F53\u524D\u4F1A\u8BDD\u2026") : !sessionId ? h("p", { className: "aimrule-hint" }, "\u5F53\u524D\u6CA1\u6709\u6253\u5F00\u7684\u4F1A\u8BDD\u3002") : transcriptItems.length === 0 ? h("p", { className: "aimrule-hint" }, "\u5F53\u524D\u4F1A\u8BDD\u8FD8\u6CA1\u6709\u53EF\u7528\u7684\u5BF9\u8BDD\u8BB0\u5F55\u3002") : h(
-                  "div",
-                  { className: "aimrule-picker-list" },
-                  ...transcriptItems.map(
-                    (item, index) => h(
-                      "label",
-                      { key: `${item.seq || index}-${index}`, className: "aimrule-picker-row aimrule-picker-row-chat" },
-                      h("input", {
-                        type: "checkbox",
-                        checked: selectedMessages.includes(index),
-                        onChange: () => toggleMessage(index)
-                      }),
-                      h(
-                        "span",
-                        { className: "aimrule-role", "data-role": item.role === "\u52A9\u624B" ? "assistant" : "user" },
-                        item.role
-                      ),
-                      h("span", { className: "aimrule-convo-text", title: item.text }, item.text)
-                    )
-                  )
-                )
-              ) : h(
-                "div",
-                { className: "aimrule-picker-body aimrule-picker-body-tree" },
-                h("input", {
-                  className: "aimrule-input",
-                  value: workspaceFilter,
-                  placeholder: "\u641C\u7D22\u5DE5\u4F5C\u533A\u6587\u4EF6\u6216\u6587\u4EF6\u5939\u2026",
-                  onChange: (event) => setWorkspaceFilter(event.target.value)
-                }),
-                workspaceLoading ? h("p", { className: "aimrule-hint" }, "\u6B63\u5728\u8BFB\u53D6\u5DE5\u4F5C\u533A\u2026") : h(
-                  "div",
-                  {
-                    className: "aimrule-file-tree-scroll",
-                    onScroll: () => {
-                      if (workspaceMenu) setWorkspaceMenu(null);
-                    }
-                  },
-                  renderWorkspaceTree()
-                ),
-                workspaceTruncated && !workspaceLoading ? h("p", { className: "aimrule-hint aimrule-hint-warn" }, "\u6587\u4EF6\u8F83\u591A\uFF0C\u5217\u8868\u5DF2\u622A\u65AD\uFF1B\u8BF7\u7528\u641C\u7D22\u7F29\u5C0F\u8303\u56F4\u3002") : null,
-                !workspaceLoading && workspaceTree.length === 0 ? h("p", { className: "aimrule-hint" }, "\u5DE5\u4F5C\u533A\u91CC\u6CA1\u6709\u53EF\u5F15\u7528\u7684\u6587\u4EF6\u3002") : null
-              ),
-              h(
-                "div",
-                { className: "aimrule-picker-foot" },
-                h(
-                  "span",
-                  { className: "aimrule-composer-hint" },
-                  composerPicker === "chat" ? `\u5DF2\u9009 ${selectedMessages.length} \u6761` : composerPicker === "nodes" ? `\u5DF2\u9009 ${refNodes.length} \u4E2A\u8282\u70B9` : `\u5DF2\u9009 ${refPaths.length} \u9879`
-                ),
-                h("span", { className: "aimrule-spacer" }),
-                composerPicker === "chat" ? h(
-                  "button",
-                  { className: "aimrule-btn", "data-kind": "ghost", onClick: selectAllMessages },
-                  "\u5168\u9009"
-                ) : null,
-                composerPicker === "chat" ? h(
-                  "button",
-                  { className: "aimrule-btn", "data-kind": "ghost", onClick: clearMessages },
-                  "\u6E05\u7A7A"
-                ) : null,
-                h("button", { className: "aimrule-btn", "data-kind": "primary", onClick: () => setComposerPicker(null) }, "\u5B8C\u6210")
-              )
-            ) : null
-          ) : null,
           toast ? h("div", { className: "aimrule-toast", "data-tone": toast.tone }, toast.text) : null,
-          canvasMenu || nodeMenu || workspaceMenu ? h("div", {
+          canvasMenu || nodeMenu ? h("div", {
             className: "aimrule-flow-mask",
             onClick: () => {
               setCanvasMenu(null);
               setNodeMenu(null);
-              setWorkspaceMenu(null);
             }
           }) : null,
-          workspaceMenu ? h(
-            "div",
-            {
-              className: "aimrule-canvas-menu aimrule-workspace-ref-menu",
-              style: { left: workspaceMenu.x, top: workspaceMenu.y },
-              onMouseDown: (event) => event.stopPropagation(),
-              onContextMenu: (event) => event.preventDefault()
-            },
-            h("div", { className: "aimrule-canvas-menu-title" }, workspaceMenu.entry.name),
-            h(
-              "button",
-              {
-                className: "aimrule-add-item",
-                disabled: workspaceMenuState === "covered",
-                onClick: () => {
-                  if (workspaceMenuState === "covered") return;
-                  togglePathRef({
-                    path: workspaceMenu.entry.path,
-                    type: workspaceMenu.entry.type === "dir" ? "dir" : "file"
-                  });
-                  setWorkspaceMenu(null);
-                }
-              },
-              h("span", { className: "aimrule-menu-glyph" }, workspaceMenuState === "direct" ? "\u2212" : "\uFF0B"),
-              workspaceMenuState === "direct" ? `\u53D6\u6D88\u5F15\u7528${workspaceMenu.entry.type === "dir" ? "\u6587\u4EF6\u5939" : "\u6587\u4EF6"}` : workspaceMenuState === "covered" ? "\u5DF2\u5305\u542B\u5728\u5F15\u7528\u7684\u6587\u4EF6\u5939\u4E2D" : `\u6DFB\u52A0${workspaceMenu.entry.type === "dir" ? "\u6587\u4EF6\u5939" : "\u6587\u4EF6"}\u5230\u5BF9\u8BDD\u6846`
-            )
-          ) : null,
           canvasMenu ? h(
             "div",
             {
@@ -5017,10 +4563,10 @@ ${data2.text}`);
               "button",
               {
                 className: "aimrule-add-item",
-                onClick: () => addNodesToComposer(nodeMenu.ids)
+                onClick: () => askAboutNodes(nodeMenu.ids)
               },
-              h("span", { className: "aimrule-menu-glyph" }, "\uFF0B"),
-              "\u6DFB\u52A0\u5230\u5BF9\u8BDD\u6846"
+              h("span", { className: "aimrule-menu-glyph" }, "\u25CC"),
+              "\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u8BE2\u95EE"
             ),
             h(
               "button",
@@ -5186,6 +4732,50 @@ ${data2.text}`);
                 h(
                   "div",
                   { className: "aimrule-field" },
+                  h("span", { className: "aimrule-field-label" }, "\u4EE3\u7801 / \u6587\u6863\u4F4D\u7F6E"),
+                  h(
+                    "div",
+                    { className: "aimrule-source-field" },
+                    h("input", {
+                      className: "aimrule-input",
+                      value: single.data.file || "",
+                      placeholder: "\u4F8B\u5982\uFF1Asrc/order.ts",
+                      title: "\u76F8\u5BF9\u5F53\u524D\u4F1A\u8BDD\u5DE5\u4F5C\u533A\u7684\u8DEF\u5F84",
+                      onFocus: pushHistoryOnce,
+                      onChange: (event) => patchNode(single.id, { file: event.target.value })
+                    }),
+                    h("input", {
+                      className: "aimrule-input aimrule-source-line",
+                      type: "number",
+                      min: 1,
+                      value: Number(single.data.line) > 0 ? Number(single.data.line) : "",
+                      placeholder: "\u884C",
+                      onFocus: pushHistoryOnce,
+                      onChange: (event) => patchNode(single.id, { line: Math.max(0, Number(event.target.value) || 0) })
+                    }),
+                    h("button", { type: "button", className: "aimrule-btn", onClick: () => openSourcePicker(single.id) }, "\u9009\u62E9")
+                  ),
+                  h(
+                    "div",
+                    { className: "aimrule-source-actions" },
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        className: "aimrule-btn",
+                        "data-kind": "primary",
+                        disabled: !single.data.file,
+                        onClick: () => openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 })
+                      },
+                      "\u5B9A\u4F4D\u4EE3\u7801"
+                    ),
+                    h("button", { type: "button", className: "aimrule-btn", onClick: openWorkspaceTree }, "\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811"),
+                    single.data.line > 0 ? h("span", { className: "aimrule-source-meta" }, `${baseName(single.data.file)}:${single.data.line}`) : null
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "aimrule-field" },
                   h("span", { className: "aimrule-field-label" }, "\u9690\u542B\u524D\u63D0 / \u5907\u6CE8"),
                   h("textarea", {
                     className: "aimrule-textarea",
@@ -5246,7 +4836,7 @@ ${data2.text}`);
                 "div",
                 { key: "batch", className: "aimrule-panel-section" },
                 h("h3", null, "\u6279\u91CF\u64CD\u4F5C"),
-                h("p", { className: "aimrule-hint" }, "\u53F3\u952E\u4EFB\u4E00\u9009\u4E2D\u8282\u70B9\uFF0C\u53EF\u590D\u5236\u3001\u52A0\u5165\u5BF9\u8BDD\u6846\u6216\u5408\u5E76\u6A21\u5757\u3002")
+                h("p", { className: "aimrule-hint" }, "\u53F3\u952E\u4EFB\u4E00\u9009\u4E2D\u8282\u70B9\uFF0C\u53EF\u590D\u5236\u3001\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u8BE2\u95EE\u6216\u5408\u5E76\u6A21\u5757\u3002")
               )
             ]
           ),
@@ -5270,6 +4860,113 @@ ${data2.text}`);
           )
         ) : null
       ),
+      h(
+        "div",
+        { className: "aimrule-chatbar", "data-mode": props.mode || "page" },
+        h(
+          "div",
+          { className: "aimrule-chatbar-head" },
+          h("span", { className: "aimrule-chatbar-title" }, "\u4E3B\u5BF9\u8BDD"),
+          h("span", { className: "aimrule-chatbar-hint" }, "\u6D88\u606F\u53D1\u9001\u5230\u5DE6\u4FA7 Harness \u5BF9\u8BDD\uFF0C\u7531 Agent \u8C03\u7528 AimRule \u5DE5\u5177\u8BFB\u5199\u8FD9\u5F20\u753B\u5E03"),
+          selection.length > 0 ? h("span", { className: "aimrule-chatbar-selection" }, `\u5DF2\u9009 ${selection.length} \u4E2A\u8282\u70B9`) : null
+        ),
+        h(
+          "div",
+          { className: "aimrule-chatbar-row" },
+          h("textarea", {
+            ref: chatInputRef,
+            className: "aimrule-chatbar-input",
+            rows: 1,
+            value: chatDraft,
+            placeholder: "\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u63CF\u8FF0\u8981\u65B0\u589E\u6216\u4FEE\u6539\u7684\u89C4\u5219\u2026\uFF08Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C\uFF09",
+            onChange: (event) => setChatDraft(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                sendChat();
+              }
+            }
+          }),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "aimrule-chatbar-send",
+              disabled: chatSending || chatDraft.trim().length === 0,
+              onClick: sendChat,
+              title: "\u53D1\u9001\u5230 Harness \u4E3B\u5BF9\u8BDD"
+            },
+            chatSending ? "\u2026" : "\u53D1\u9001"
+          )
+        ),
+        h(
+          "div",
+          { className: "aimrule-chatbar-foot" },
+          h("button", { type: "button", className: "aimrule-link", onClick: openWorkspaceTree }, "\u5728\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E2D\u5B9A\u4F4D"),
+          h("span", { className: "aimrule-spacer" }),
+          h("span", { className: "aimrule-chatbar-hint" }, selection.length > 0 ? "\u9009\u4E2D\u7684\u8282\u70B9\u4F1A\u968F\u8BF7\u6C42\u4E00\u8D77\u8BF4\u660E" : "\u70B9\u9009\u8282\u70B9\uFF0C\u53EF\u628A\u5B83\u7684\u4E0A\u4E0B\u6587\u5E26\u8FDB\u8BF7\u6C42")
+        )
+      ),
+      sourcePicker ? h(
+        "div",
+        {
+          className: "aimrule-overlay aimrule-source-overlay",
+          onMouseDown: (event) => {
+            if (event.target === event.currentTarget) setSourcePicker(false);
+          }
+        },
+        h(
+          "div",
+          { className: "aimrule-modal aimrule-source-modal" },
+          h(
+            "div",
+            { className: "aimrule-modal-head" },
+            h(
+              "div",
+              { className: "aimrule-source-heading" },
+              h("b", null, "\u9009\u62E9\u6765\u6E90\u6587\u4EF6"),
+              h("span", null, sourceTarget ? `\u8282\u70B9\uFF1A${sourceTarget.data.label || sourceTarget.id}` : "\u4E3A\u8282\u70B9\u8BB0\u5F55\u4EE3\u7801\u6216\u6587\u6863\u4F4D\u7F6E")
+            ),
+            h("button", { className: "aimrule-btn", "data-kind": "ghost", onClick: () => setSourcePicker(false) }, "\u2715")
+          ),
+          h(
+            "div",
+            { className: "aimrule-modal-body aimrule-source-body" },
+            h(
+              "div",
+              { className: "aimrule-source-tools" },
+              h("input", {
+                className: "aimrule-input",
+                value: workspaceFilter,
+                placeholder: "\u641C\u7D22\u5DE5\u4F5C\u533A\u6587\u4EF6\u2026",
+                onChange: (event) => setWorkspaceFilter(event.target.value),
+                onKeyDown: (event) => {
+                  if (event.key === "Escape") setSourcePicker(false);
+                }
+              }),
+              workspaceDirPaths.length > 0 ? h(
+                "button",
+                {
+                  className: "aimrule-btn",
+                  "data-kind": "ghost",
+                  disabled: workspaceLoading,
+                  onClick: () => setAllWorkspaceExpanded(!workspaceAllOpen)
+                },
+                workspaceAllOpen ? "\u5168\u90E8\u6536\u8D77" : "\u5168\u90E8\u5C55\u5F00"
+              ) : null
+            ),
+            workspaceLoading ? h("p", { className: "aimrule-hint" }, "\u6B63\u5728\u8BFB\u53D6\u5DE5\u4F5C\u533A\u2026") : h("div", { className: "aimrule-source-tree" }, renderWorkspaceTree()),
+            workspaceTruncated && !workspaceLoading ? h("p", { className: "aimrule-hint aimrule-hint-warn" }, "\u6587\u4EF6\u8F83\u591A\uFF0C\u5217\u8868\u5DF2\u622A\u65AD\uFF1B\u8BF7\u7528\u641C\u7D22\u7F29\u5C0F\u8303\u56F4\u3002") : null,
+            !workspaceLoading && workspaceTree.length === 0 ? h("p", { className: "aimrule-hint" }, "\u5DE5\u4F5C\u533A\u91CC\u6CA1\u6709\u53EF\u9009\u6587\u4EF6\u3002") : null
+          ),
+          h(
+            "div",
+            { className: "aimrule-modal-foot" },
+            h("span", { className: "aimrule-hint", style: { marginRight: "auto" } }, "\u70B9\u51FB\u6587\u4EF6\u884C\u5373\u53EF\u8BBE\u4E3A\u8282\u70B9\u6765\u6E90\uFF1B\u4E4B\u540E\u5728\u8282\u70B9\u6216\u68C0\u67E5\u5668\u91CC\u70B9\u300C\u5B9A\u4F4D\u300D\u6253\u5F00\u5BF9\u5E94\u884C\u3002"),
+            h("button", { className: "aimrule-btn", onClick: () => setSourcePicker(false) }, "\u5B8C\u6210")
+          )
+        )
+      ) : null,
       modal === "history" ? h(
         "div",
         { className: "aimrule-overlay", onMouseDown: (event) => {
@@ -5825,112 +5522,141 @@ ${content}`).join("");
       error && modal === null ? h("div", { className: "aimrule-toast", "data-tone": "error" }, error) : null
     );
   }
-  function AimRuleLauncher(props) {
-    const [open, setOpen] = useState(false);
+  var AIMRULE_TAB_ID = "@aimrule/dsh-plugin-flow";
+  var AIMRULE_TAB_KIND = "aimrule";
+  function aimruleTabDefinition() {
+    return {
+      id: AIMRULE_TAB_ID,
+      kind: AIMRULE_TAB_KIND,
+      priority: "extension",
+      title: () => "\u6D41\u7A0B\u56FE",
+      guide: [
+        {
+          id: "designer",
+          order: 20,
+          title: () => "\u4E1A\u52A1\u89C4\u5219\u6D41\u7A0B\u56FE",
+          description: () => "\u628A\u6761\u6587\u6216\u4EE3\u7801\u53D8\u6210\u53EF\u7F16\u8F91\u7684\u89C4\u5219\u753B\u5E03",
+          icon: AimRuleTabIcon
+        }
+      ]
+    };
+  }
+  function AimRuleTabIcon(props) {
+    return h(AimRuleIcon, { size: props && props.size || 22 });
+  }
+  function AimRuleTabTitle(props) {
+    const info = props && typeof props.useTabInfo === "function" ? props.useTabInfo() : null;
+    const title = info && info.tab && info.tab.title ? info.tab.title : "\u6D41\u7A0B\u56FE";
+    return h("span", { className: "aimrule-tab-title" }, h(AimRuleIcon, { size: 14 }), h("span", null, title));
+  }
+  function openSourceInSidebar(client, sessionId, locator) {
+    const sidebar = client && typeof client.get === "function" ? client.get("sidebarRight") : null;
+    if (!sidebar || typeof sidebar.openResource !== "function") throw new Error("Harness \u4FA7\u680F\u6587\u4EF6\u9884\u89C8\u4E0D\u53EF\u7528");
+    const file = String(locator && locator.file || "").trim();
+    if (!file) throw new Error("\u6CA1\u6709\u53EF\u6253\u5F00\u7684\u6587\u4EF6\u8DEF\u5F84");
+    const line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1;
+    const address = workspaceFileAddress(sessionId, file);
+    sidebar.openResource(address, { params: { line } });
+    const shortcuts = typeof client.get === "function" ? client.get("shortcuts") : null;
+    if (!shortcuts || typeof shortcuts.invoke !== "function") return;
+    setTimeout(() => {
+      try {
+        const active = typeof sidebar.active === "function" ? sidebar.active() : null;
+        if (!active || active.contentId !== address) return;
+        shortcuts.invoke("workspace.files", { region: "page", modal: null, target: null });
+      } catch {
+      }
+    }, 350);
+  }
+  function openFilesInSidebar(client) {
+    const sidebar = client && typeof client.get === "function" ? client.get("sidebarRight") : null;
+    if (!sidebar || typeof sidebar.openTab !== "function") throw new Error("Harness \u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E0D\u53EF\u7528");
+    sidebar.openTab("files");
+  }
+  function canvasPrompt(text, meta) {
+    const data = meta || {};
+    const name = data.flowName || "\u5F53\u524D\u753B\u5E03";
+    const binding = [];
+    if (data.flowId) binding.push(`flow=${data.flowId}`);
+    if (data.project) binding.push(`\u5DE5\u4F5C\u533A ${data.project}`);
+    const head = `\u3010AimRule \u753B\u5E03\u3011${name}${binding.length ? `\uFF08${binding.join("\uFF0C")}\uFF09` : ""}`;
+    const flowHint = data.flowId ? `\u8C03\u7528 aimrule_* \u5DE5\u5177\u65F6\u628A flow \u8BBE\u4E3A ${data.flowId}\uFF1B` : "";
+    const selected = Array.isArray(data.selection) && data.selection.length > 0 ? `
+\u5F53\u524D\u9009\u4E2D\u8282\u70B9\uFF1A${data.selection.map((node) => `${node.id}\uFF08${node.label}\uFF09`).join("\u3001")}` : "";
+    return [
+      head,
+      `\u8BF7\u4F18\u5148\u4F7F\u7528 AimRule \u5DE5\u5177\u8BFB\u53D6\u6216\u66F4\u65B0\u8FD9\u5F20\u753B\u5E03\uFF1B${flowHint}\u6539\u5B8C\u540E\u8BF4\u660E\u6539\u4E86\u54EA\u4E9B\u8282\u70B9\u3002`,
+      selected,
+      "",
+      `\u7528\u6237\uFF1A${text}`
+    ].filter((line) => line !== "").join("\n");
+  }
+  async function sendToMainConversation(client, sessionId, text, meta) {
+    const sessions = client && typeof client.get === "function" ? client.get("sessions") : null;
+    const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
+    let conversation = null;
+    for (const read of [
+      () => scope ? scope.conversation : null,
+      () => scope && typeof scope.get === "function" ? scope.get("conversation") : null,
+      () => client && typeof client.get === "function" ? client.get("conversation") : null
+    ]) {
+      try {
+        const found = read();
+        if (found && typeof found.send === "function") {
+          conversation = found;
+          break;
+        }
+      } catch {
+      }
+    }
+    if (!conversation) throw new Error("Harness \u4E3B\u5BF9\u8BDD\u4E0D\u53EF\u7528");
+    await conversation.send(canvasPrompt(text, meta));
+  }
+  function AimRuleTabBody(props) {
+    const info = props && typeof props.useTabInfo === "function" ? props.useTabInfo() : null;
     const sessionId = props && typeof props.sessionId === "string" ? props.sessionId : "";
-    const workspaceItems = (props && typeof props.useWorkspaces === "function" ? props.useWorkspaces((snapshot) => snapshot.items) : null) || [];
-    const sessions = (props && typeof props.useSessions === "function" ? props.useSessions((snapshot) => snapshot.byId) : null) || {};
-    const session = sessions[sessionId] || null;
-    const workspace = (workspaceItems || []).find((item) => Array.isArray(item.sessionIds) && item.sessionIds.includes(sessionId));
-    const projectPath = workspace && workspace.path || session && session.cwd || "";
-    const workspaceLabel = workspace ? workspace.title || baseName(workspace.path) : projectPath ? baseName(projectPath) : "\u672A\u7ED1\u5B9A\u5DE5\u4F5C\u533A";
-    const overlay = open && typeof document !== "undefined" ? createPortal(
-      h(
-        "div",
-        {
-          className: "aimrule-launcher-mask",
-          onMouseDown: (event) => {
-            if (event.target === event.currentTarget) setOpen(false);
-          }
-        },
-        h(
-          "div",
-          { className: "aimrule-launcher", role: "dialog", "aria-modal": "true", "aria-label": "AimRule \u6D41\u7A0B\u56FE\u8BBE\u8BA1" },
-          h(
-            "div",
-            { className: "aimrule-launcher-head" },
-            h("span", { className: "aimrule-launcher-mark" }, h(AimRuleIcon, { size: 20 })),
-            h(
-              "div",
-              { className: "aimrule-launcher-heading" },
-              h("b", null, "\u6D41\u7A0B\u56FE\u8BBE\u8BA1"),
-              h("span", { title: projectPath || "" }, workspaceLabel, sessionId ? " \xB7 \u5F53\u524D\u4F1A\u8BDD" : "")
-            ),
-            h("span", { className: "aimrule-launcher-spacer" }),
-            h(
-              "button",
-              { type: "button", className: "aimrule-launcher-close", title: "\u5173\u95ED\u6D41\u7A0B\u56FE\u8BBE\u8BA1", onClick: () => setOpen(false) },
-              "\u2715"
-            )
-          ),
-          h(
-            "div",
-            { className: "aimrule-launcher-body" },
-            h(AimRulePage, {
-              useSessions: props.useSessions,
-              useWorkspaces: props.useWorkspaces,
-              renderFactorySlot: props.renderFactorySlot,
-              sessionId,
-              readCurrentSession: () => sessionId,
-              defaultProject: projectPath,
-              lockProject: true,
-              lockedProjectLabel: workspaceLabel
-            })
-          )
-        )
-      ),
-      document.body
-    ) : null;
-    return h(
-      "div",
-      { className: "aimrule-launcher-root" },
-      h(
-        "button",
-        {
-          type: "button",
-          className: "aimrule-launch-button",
-          title: "\u6253\u5F00\u6D41\u7A0B\u56FE\u8BBE\u8BA1",
-          "aria-label": "\u6253\u5F00\u6D41\u7A0B\u56FE\u8BBE\u8BA1",
-          onClick: () => setOpen(true)
-        },
-        h(AimRuleIcon, { size: 22 })
-      ),
-      overlay
-    );
+    const cwd = props && typeof props.useSessions === "function" ? props.useSessions((sessions) => {
+      const row = sessions && sessions.byId ? sessions.byId[sessionId] : null;
+      return row ? row.cwd : void 0;
+    }) : void 0;
+    const client = props && props.client || null;
+    const tab = info && info.tab ? info.tab : null;
+    return h(AimRulePage, {
+      ...props,
+      mode: "tab",
+      sessionId,
+      defaultProject: cwd || "",
+      lockProject: Boolean(cwd),
+      lockedProjectLabel: cwd ? baseName(cwd) : "",
+      tabVisible: tab ? tab.visible : true,
+      openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
+      openFileTree: () => openFilesInSidebar(client),
+      sendToConversation: (text, meta) => sendToMainConversation(client, sessionId, text, meta)
+    });
   }
   function createPlugin() {
     return {
-      inject: ["slots"],
+      inject: ["slots", "sidebarRightTabs"],
       apply(ctx) {
+        ctx.effect(() => ctx.sidebarRightTabs.register(aimruleTabDefinition()), "aimrule: sidebar tab type");
         ctx.slots.inject(
-          "main",
+          "sidebar.right.pane.tab",
           () => ctx.slots.register(
             {
-              name: "main",
-              key: "aimrule"
+              name: "sidebar.right.pane.tab",
+              key: AIMRULE_TAB_ID
             },
-            (pageProps) => h(AimRulePage, {
-              ...pageProps,
-              readCurrentSession: () => {
-                try {
-                  const reference = ctx.get("uiWorkspace") && ctx.get("uiWorkspace").mainReference;
-                  return reference && typeof reference.sessionId === "string" ? reference.sessionId : "";
-                } catch {
-                  return "";
-                }
-              }
-            })
+            (props) => h(AimRuleTabBody, { ...props, client: ctx })
           )
         );
         ctx.slots.inject(
-          "conversation.input.left",
+          "sidebar.right.pane.tab.title",
           () => ctx.slots.register(
             {
-              name: "conversation.input.left",
-              id: "aimrule-designer",
-              order: 40
+              name: "sidebar.right.pane.tab.title",
+              key: AIMRULE_TAB_ID
             },
-            AimRuleLauncher
+            AimRuleTabTitle
           )
         );
       }

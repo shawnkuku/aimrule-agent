@@ -24,6 +24,12 @@ export function number(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : NaN
 }
 
+/** A positive integer line number, or 0 when absent/invalid. */
+export function positiveInt(value) {
+  const parsed = typeof value === 'string' ? Number(value) : value
+  return Number.isInteger(parsed) && parsed > 0 ? Math.min(parsed, 10_000_000) : 0
+}
+
 export function cleanNode(raw, index) {
   if (!raw || typeof raw !== 'object') return null
   const type = TYPES.has(raw.type) ? raw.type : 'action'
@@ -40,6 +46,9 @@ export function cleanNode(raw, index) {
       action: str(data.action !== undefined ? data.action : raw.action).slice(0, 600),
       expr: str(data.expr !== undefined ? data.expr : raw.expr).slice(0, 600),
       sourceRef: str(data.sourceRef !== undefined ? data.sourceRef : raw.sourceRef).slice(0, 400),
+      file: str(data.file !== undefined ? data.file : raw.file).replace(/\\/g, '/').slice(0, 500),
+      line: positiveInt(data.line !== undefined ? data.line : raw.line),
+      endLine: positiveInt(data.endLine !== undefined ? data.endLine : raw.endLine),
       notes: str(data.notes !== undefined ? data.notes : raw.notes).slice(0, 600),
       inputs: Array.isArray(data.inputs) ? data.inputs.map((item) => str(item)).filter(Boolean).slice(0, 24) : [],
       outputs: Array.isArray(data.outputs) ? data.outputs.map((item) => str(item)).filter(Boolean).slice(0, 24) : [],

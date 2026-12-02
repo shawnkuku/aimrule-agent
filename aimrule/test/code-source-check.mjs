@@ -63,6 +63,12 @@ try {
   const methodPaths = cs.files.filter((file) => file.kind === 'method').map((file) => file.path)
   assert.ok(methodPaths.some((path) => path.endsWith('B.cs :: B.Inner')), 'called C# method is included')
   assert.ok(methodPaths.some((path) => path.endsWith('B.cs :: B.Deep')), 'second-level C# method is included')
+  const inner = cs.files.find((file) => file.kind === 'method' && file.path.endsWith('B.cs :: B.Inner'))
+  const deep = cs.files.find((file) => file.kind === 'method' && file.path.endsWith('B.cs :: B.Deep'))
+  assert.equal(inner.startLine, 3, 'called method keeps its absolute start line')
+  assert.equal(deep.startLine, 8, 'second-level method keeps its absolute start line')
+  assert.equal(inner.file, 'src/B.cs')
+  assert.equal(cs.files[0].startLine, 1, 'the entry excerpt starts at line 1')
 
   const clipped = await collectCodeSources(join(root, 'src', 'main.js'), root, { maxChars: 20 })
   assert.equal(clipped.truncated, true)

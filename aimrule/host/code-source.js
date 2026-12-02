@@ -3,6 +3,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { collectMethodSections, isMethodLanguage, selectEntryMethod } from './code-methods.js'
+import { lineAt } from './source-locate.js'
 
 export const MAX_CODE_FILES = 12
 export const MAX_CODE_CHARS = 60000
@@ -120,7 +121,8 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
       const headerStart = Math.max(0, selected.start - 4000)
       const header = fullText.slice(headerStart, selected.start)
       const excerpt = `${headerStart > 0 ? '// …\n' : ''}${header}${selected.text}`
-      const files = [{ path: relative(root, entry) || entry, text: excerpt }]
+      const excerptStart = headerStart > 0 ? Math.max(1, lineAt(fullText, headerStart) - 1) : 1
+      const files = [{ path: relative(root, entry).replace(/\\/g, '/') || entry, text: excerpt, startLine: excerptStart }]
       let total = excerpt.length
       let truncated = false
       const related = await collectMethodSections(entry, selected.text, root, {
@@ -168,7 +170,7 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
     }
     const clipped = text.length > room ? text.slice(0, room) : text
     if (clipped.length < text.length) truncated = true
-    files.push({ path: relative(root, file) || file, text: clipped })
+    files.push({ path: relative(root, file).replace(/\\/g, '/') || file, text: clipped, startLine: 1 })
     total += clipped.length
     if (total >= limit) {
       truncated = true

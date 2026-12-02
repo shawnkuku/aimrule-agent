@@ -2,6 +2,7 @@
 
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { lineAt } from './source-locate.js'
 
 const METHOD_EXTENSIONS = new Set([
   '.cs', '.java', '.kt', '.kts', '.scala', '.swift', '.go', '.rs', '.php', '.dart',
@@ -270,7 +271,7 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
     if (text === null) return
     for (const method of extractMethods(text)) {
       if (!index.has(method.name)) index.set(method.name, [])
-      index.get(method.name).push({ ...method, file })
+      index.get(method.name).push({ ...method, file, fullText: text })
     }
   }
 
@@ -339,9 +340,12 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
     }
     const text = method.text.length > room ? method.text.slice(0, room) : method.text
     if (text.length < method.text.length) truncated = true
+    const relativeFile = relative(root, method.file).replace(/\\/g, '/')
     sections.push({
       kind: 'method',
-      path: `${relative(root, method.file)} :: ${method.className || '?'}.${method.name}`,
+      path: `${relativeFile} :: ${method.className || '?'}.${method.name}`,
+      file: relativeFile,
+      startLine: lineAt(method.fullText, method.start),
       text,
     })
     chars += text.length

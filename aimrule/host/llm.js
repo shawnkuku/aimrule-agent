@@ -12,7 +12,8 @@ export const EXTRACT_SYSTEM = `你是 AimRule 的业务规则建模引擎。把�
   "nodes": [
     { "id": "n1", "type": "start|judge|calc|action|end|module", "parentId": null,
       "data": { "label": "节点名", "condition": "判断表达式", "action": "执行动作", "expr": "计算公式",
-                "sourceRef": "对应原文的短句（必须逐字摘录，不超过 40 字）", "notes": "隐含前提或口径" } }
+                "sourceRef": "对应原文的短句（必须逐字摘录，不超过 40 字）", "file": "来源文件相对路径（非源码留空）",
+                "notes": "隐含前提或口径" } }
   ],
   "edges": [ { "id": "e1", "source": "n1", "target": "n2", "label": "是|否|其他分支名" } ],
   "notes": ["需要人工确认的歧义点"]
@@ -41,7 +42,8 @@ export const CODE_EXTRACT_SYSTEM = `${EXTRACT_SYSTEM}
 16. 不要臆造未包含在输入里的文件内容；如果调用目标缺失，在 notes 里写“未包含文件/函数 X，规则缺失”，不要用“待补充”掩盖。
 17. 源码一次最多输出 50 个节点；被调方法很长时只画主干（每个方法最多 8 个节点），其余在 notes 里概括，宁可少画也不要输出超长 JSON。
 18. JSON 字符串内不要出现原始双引号：代码里的双引号改成中文引号“”或单引号；所有字符串必须单行，不能包含换行。
-19. 仍然只输出严格合法的紧凑 JSON。`
+19. 每个节点都要填写 data.file：规则所在源码文件的相对路径（“### 方法：路径 :: 类.方法”取 :: 前的路径，与输入逐字一致）。data.line 不用填，由宿主按 sourceRef 定位。
+20. 仍然只输出严格合法的紧凑 JSON。`
 
 export const TEST_SYSTEM = `你是 AimRule 的测试用例生成器。给定业务规则图（节点、连线、判断条件、计算公式），生成可执行的测试用例。
 

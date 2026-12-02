@@ -1,7 +1,7 @@
 /**
- * Workspace picker check: the page hands the complete workspace listing to the
+ * Source picker check: the page hands the complete workspace listing to the
  * native `sidebar.files.tree` Factory, keeps every directory expanded by
- * default, renders the reference accessory, and reports truncation.
+ * default, marks the selected node source, and reports truncation.
  *
  * Run: node test/workspace-tree-check.mjs
  */
@@ -142,8 +142,8 @@ await React.act(async () => {
 const findButton = (label) => [...container.querySelectorAll('button')].find((button) => (button.textContent || '').includes(label))
 
 let failed = 0
-if (!container.querySelector('.aimrule-composer-add')) {
-  console.error('page did not render the composer')
+if (!container.querySelector('.aimrule-chatbar')) {
+  console.error('page did not render the main-chat bar')
   process.exit(1)
 }
 const check = (name, ok) => {
@@ -152,10 +152,12 @@ const check = (name, ok) => {
 }
 
 await React.act(async () => {
-  container.querySelector('.aimrule-composer-add').click()
+  const card = container.querySelector('[data-node-id="n2"]')
+  card.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
 })
 await React.act(async () => {
-  findButton('工作区文件').click()
+  findButton('选择').click()
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 
@@ -164,24 +166,26 @@ const dirs = entries.filter((entry) => entry.type === 'dir').map((entry) => entr
 check('native tree factory receives the workspace', Boolean(call && call.name === 'sidebar.files.tree' && call.input.root === ''))
 check('every listed entry reaches the native tree', Boolean(call && call.input.entries.length === entries.length && call.input.entries.some((entry) => entry.path === 'src/deep/more/file.ts')))
 check('nested directories start expanded', Boolean(call && call.input.expanded.length === dirs.length && dirs.every((path) => call.input.expanded.includes(path))))
-check('the reference accessory is selected for the factory', Boolean(call && call.options.slots.accessory))
+check('the source accessory is selected for the factory', Boolean(call && call.options.slots.accessory))
 check('truncation is reported under the tree', container.textContent.includes('列表已截断'))
 check('the native tree draws every row', container.querySelectorAll('.mock-native-row').length === entries.length)
 check('the tree has no checkboxes', container.querySelectorAll('.mock-native-tree input').length === 0)
-check('every row exposes the right-click menu handler', Boolean(call && call.input.rowTriggerProps))
+check('every row exposes a pick handler', Boolean(call && call.input.onOpen && call.input.rowTriggerProps))
 check('deep file rows are drawn', container.querySelector('[data-path="src/deep/more/file.ts"]') !== null)
 
 await React.act(async () => {
-  const row = container.querySelector('[data-path="src/deep/more/file.ts"]')
-  row.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 140, clientY: 160 }))
+  const row = container.querySelector('[data-path="src/app.jsx"]')
+  row.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
 })
-check('right-clicking a file opens the reference menu', Boolean(container.querySelector('.aimrule-workspace-ref-menu')))
-await React.act(async () => {
-  findButton('添加文件到对话框').click()
-})
-check('the menu adds the file to the reference list', container.textContent.includes('已选 1 项'))
-check('the referenced row shows a mark instead of a checkbox', container.querySelectorAll('.aimrule-tree-referenced').length === 1)
+check('picking a file closes the picker', !container.querySelector('.aimrule-source-modal'))
+check('picking a file records the location on the node', Boolean(container.querySelector('[data-node-id="n2"] .aimrule-node-src-link')) && container.textContent.includes('app.jsx:1'))
 
+await React.act(async () => {
+  findButton('选择').click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+check('the selected file is marked in the tree', Boolean(container.querySelector('.aimrule-tree-referenced')))
 await React.act(async () => {
   findButton('全部收起').click()
 })
@@ -196,7 +200,7 @@ const expandedAgain = factoryCalls[factoryCalls.length - 1]
 check('the expand-all control restores every directory', Boolean(expandedAgain && expandedAgain.input.expanded.length === dirs.length))
 
 const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-const search = container.querySelector('.aimrule-picker-body-tree input.aimrule-input')
+const search = container.querySelector('.aimrule-source-tools input.aimrule-input')
 await React.act(async () => {
   setValue.call(search, 'more')
   search.dispatchEvent(new window.Event('input', { bubbles: true }))
@@ -213,5 +217,7 @@ check(
 check('search highlights the query in the native tree', Boolean(filtered && filtered.input.highlight === 'more'))
 
 for (const line of errors.slice(0, 5)) console.log('console.error:', line.slice(0, 300))
-root.unmount()
+await React.act(async () => {
+  root.unmount()
+})
 process.exit(failed === 0 && errors.length === 0 ? 0 : 1)

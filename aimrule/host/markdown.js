@@ -39,6 +39,7 @@ export function serializeStateMarkdown(id, state) {
     if (data.action) lines.push(`- 动作：${oneLine(data.action)}`)
     if (data.expr) lines.push(`- 公式：${oneLine(data.expr)}`)
     if (data.sourceRef) lines.push(`- 来源：${oneLine(data.sourceRef)}`)
+    if (data.file) lines.push(`- 代码位置：\`${oneLine(data.file, 400)}${Number(data.line) > 0 ? `:${Number(data.line)}` : ''}\``)
     if (data.notes) lines.push(`- 备注：${oneLine(data.notes)}`)
     lines.push('')
   }

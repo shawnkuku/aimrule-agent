@@ -120,6 +120,7 @@ function describeNode(node) {
   if (node.type === 'calc' && data.expr) parts.push(`公式：\`${data.expr}\``)
   if (data.action) parts.push(`动作：${data.action}`)
   if (data.sourceRef) parts.push(`溯源：${data.sourceRef}`)
+  if (data.file) parts.push(`位置：${data.file}${Number(data.line) > 0 ? `:${Number(data.line)}` : ''}`)
   if (data.notes) parts.push(`备注：${data.notes}`)
   return parts.join('；')
 }
@@ -412,6 +413,8 @@ export function renderContract(state) {
         expression: node.type === 'judge' ? data.condition || '' : data.expr || '',
         action: data.action || '',
         source: data.sourceRef || '',
+        file: data.file || '',
+        line: Number(data.line) || 0,
       })
     }
   })
