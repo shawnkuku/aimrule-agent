@@ -3226,9 +3226,13 @@ export default function AimRulePage(props) {
                               type: 'button',
                               className: 'aimrule-btn',
                               'data-kind': 'primary',
-                              disabled: !single.data.file,
-                              onClick: () =>
-                                openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 }),
+                              onClick: () => {
+                                if (!single.data.file) {
+                                  openSourcePicker(single.id)
+                                  return
+                                }
+                                openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 })
+                              },
                             },
                             '定位代码',
                           ),
@@ -3237,6 +3241,13 @@ export default function AimRulePage(props) {
                             ? h('span', { className: 'aimrule-source-meta' }, `${baseName(single.data.file)}:${single.data.line}`)
                             : null,
                         ),
+                        !single.data.file
+                          ? h(
+                              'p',
+                              { className: 'aimrule-hint' },
+                              '还没有记录来源位置。点「选择」从工作区文件树挑选，或直接填写路径和行号。',
+                            )
+                          : null,
                       ),
                       h(
                         'div',
@@ -4015,7 +4026,7 @@ function AimRuleTabTitle(props) {
 
 /** Open a workspace file at its recorded line through the right Sidebar. */
 export function openSourceInSidebar(client, sessionId, locator) {
-  const sidebar = client && typeof client.get === 'function' ? client.get('sidebarRight') : null
+  const sidebar = client && (client.sidebarRight || (typeof client.get === 'function' ? client.get('sidebarRight') : null))
   if (!sidebar || typeof sidebar.openResource !== 'function') throw new Error('Harness 侧栏文件预览不可用')
   const file = String((locator && locator.file) || '').trim()
   if (!file) throw new Error('没有可打开的文件路径')
@@ -4025,7 +4036,7 @@ export function openSourceInSidebar(client, sessionId, locator) {
   // The file preview mounts a navigator beside itself. Run the Sidebar's own
   // workspace-files command once that preview is the active tab, which reveals
   // the navigator, expands the file's ancestors, and marks the row.
-  const shortcuts = typeof client.get === 'function' ? client.get('shortcuts') : null
+  const shortcuts = client && (client.shortcuts || (typeof client.get === 'function' ? client.get('shortcuts') : null))
   if (!shortcuts || typeof shortcuts.invoke !== 'function') return
   setTimeout(() => {
     try {
@@ -4040,7 +4051,7 @@ export function openSourceInSidebar(client, sessionId, locator) {
 
 /** Show the workspace navigator (the files page) in the right Sidebar. */
 export function openFilesInSidebar(client) {
-  const sidebar = client && typeof client.get === 'function' ? client.get('sidebarRight') : null
+  const sidebar = client && (client.sidebarRight || (typeof client.get === 'function' ? client.get('sidebarRight') : null))
   if (!sidebar || typeof sidebar.openTab !== 'function') throw new Error('Harness 工作区文件树不可用')
   sidebar.openTab('files')
 }
@@ -4054,10 +4065,10 @@ export function openFilesInSidebar(client) {
 export function insertIntoMainComposer(client, sessionId, text) {
   const body = String(text || '').trim()
   if (!body) throw new Error('没有可插入的内容')
-  const sessions = client && typeof client.get === 'function' ? client.get('sessions') : null
+  const sessions = client && (client.sessions || (typeof client.get === 'function' ? client.get('sessions') : null))
   const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined
   if (!scope) throw new Error('当前会话不可用')
-  const conversation = client && typeof client.get === 'function' ? client.get('conversation') : null
+  const conversation = client && (client.conversation || (typeof client.get === 'function' ? client.get('conversation') : null))
   if (!conversation || !conversation.input || typeof conversation.input.for !== 'function') throw new Error('主对话输入框不可用')
   let input
   try {
@@ -4134,7 +4145,7 @@ export function AimRuleTabBody(props) {
 
 export function createPlugin() {
   return {
-    inject: ['slots', 'sidebarRightTabs'],
+    inject: ['slots', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'conversation'],
     apply(ctx) {
       ctx.effect(() => ctx.sidebarRightTabs.register(aimruleTabDefinition()), 'aimrule: sidebar tab type')
       ctx.slots.inject('sidebar.right.pane.tab', () =>

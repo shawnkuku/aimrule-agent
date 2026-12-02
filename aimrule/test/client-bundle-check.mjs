@@ -79,7 +79,7 @@ const plugin = captured.factory((name) => {
   if (name === 'react-dom') return ReactDOM
   throw new Error(`unexpected module ${name}`)
 })
-assert.equal(Array.from(plugin.inject).join(','), 'slots,sidebarRightTabs')
+assert.equal(Array.from(plugin.inject).join(','), 'slots,sidebarRightTabs,sidebarRight,sessions,conversation')
 assert.equal(typeof plugin.apply, 'function')
 
 const definitions = []

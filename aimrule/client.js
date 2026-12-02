@@ -4799,14 +4799,24 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                         type: "button",
                         className: "aimrule-btn",
                         "data-kind": "primary",
-                        disabled: !single.data.file,
-                        onClick: () => openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 })
+                        onClick: () => {
+                          if (!single.data.file) {
+                            openSourcePicker(single.id);
+                            return;
+                          }
+                          openSourceLocation(sourceLocationOf(single) || { file: single.data.file, line: 1 });
+                        }
                       },
                       "\u5B9A\u4F4D\u4EE3\u7801"
                     ),
                     h("button", { type: "button", className: "aimrule-btn", onClick: openWorkspaceTree }, "\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811"),
                     single.data.line > 0 ? h("span", { className: "aimrule-source-meta" }, `${baseName(single.data.file)}:${single.data.line}`) : null
-                  )
+                  ),
+                  !single.data.file ? h(
+                    "p",
+                    { className: "aimrule-hint" },
+                    "\u8FD8\u6CA1\u6709\u8BB0\u5F55\u6765\u6E90\u4F4D\u7F6E\u3002\u70B9\u300C\u9009\u62E9\u300D\u4ECE\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u6311\u9009\uFF0C\u6216\u76F4\u63A5\u586B\u5199\u8DEF\u5F84\u548C\u884C\u53F7\u3002"
+                  ) : null
                 ),
                 h(
                   "div",
@@ -5538,14 +5548,14 @@ ${content}`).join("");
     return h("span", { className: "aimrule-tab-title" }, h(AimRuleIcon, { size: 14 }), h("span", null, title));
   }
   function openSourceInSidebar(client, sessionId, locator) {
-    const sidebar = client && typeof client.get === "function" ? client.get("sidebarRight") : null;
+    const sidebar = client && (client.sidebarRight || (typeof client.get === "function" ? client.get("sidebarRight") : null));
     if (!sidebar || typeof sidebar.openResource !== "function") throw new Error("Harness \u4FA7\u680F\u6587\u4EF6\u9884\u89C8\u4E0D\u53EF\u7528");
     const file = String(locator && locator.file || "").trim();
     if (!file) throw new Error("\u6CA1\u6709\u53EF\u6253\u5F00\u7684\u6587\u4EF6\u8DEF\u5F84");
     const line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1;
     const address = workspaceFileAddress(sessionId, file);
     sidebar.openResource(address, { params: { line } });
-    const shortcuts = typeof client.get === "function" ? client.get("shortcuts") : null;
+    const shortcuts = client && (client.shortcuts || (typeof client.get === "function" ? client.get("shortcuts") : null));
     if (!shortcuts || typeof shortcuts.invoke !== "function") return;
     setTimeout(() => {
       try {
@@ -5557,17 +5567,17 @@ ${content}`).join("");
     }, 350);
   }
   function openFilesInSidebar(client) {
-    const sidebar = client && typeof client.get === "function" ? client.get("sidebarRight") : null;
+    const sidebar = client && (client.sidebarRight || (typeof client.get === "function" ? client.get("sidebarRight") : null));
     if (!sidebar || typeof sidebar.openTab !== "function") throw new Error("Harness \u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E0D\u53EF\u7528");
     sidebar.openTab("files");
   }
   function insertIntoMainComposer(client, sessionId, text) {
     const body = String(text || "").trim();
     if (!body) throw new Error("\u6CA1\u6709\u53EF\u63D2\u5165\u7684\u5185\u5BB9");
-    const sessions = client && typeof client.get === "function" ? client.get("sessions") : null;
+    const sessions = client && (client.sessions || (typeof client.get === "function" ? client.get("sessions") : null));
     const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
     if (!scope) throw new Error("\u5F53\u524D\u4F1A\u8BDD\u4E0D\u53EF\u7528");
-    const conversation = client && typeof client.get === "function" ? client.get("conversation") : null;
+    const conversation = client && (client.conversation || (typeof client.get === "function" ? client.get("conversation") : null));
     if (!conversation || !conversation.input || typeof conversation.input.for !== "function") throw new Error("\u4E3B\u5BF9\u8BDD\u8F93\u5165\u6846\u4E0D\u53EF\u7528");
     let input;
     try {
@@ -5636,7 +5646,7 @@ ${body}` : body);
   }
   function createPlugin() {
     return {
-      inject: ["slots", "sidebarRightTabs"],
+      inject: ["slots", "sidebarRightTabs", "sidebarRight", "sessions", "conversation"],
       apply(ctx) {
         ctx.effect(() => ctx.sidebarRightTabs.register(aimruleTabDefinition()), "aimrule: sidebar tab type");
         ctx.slots.inject(
