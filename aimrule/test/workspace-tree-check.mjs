@@ -153,8 +153,14 @@ const check = (name, ok) => {
 
 await React.act(async () => {
   const card = container.querySelector('[data-node-id="n2"]')
-  card.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
-  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
+  card.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 600, clientY: 260 }))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+await React.act(async () => {
+  const property = [...container.querySelectorAll('.aimrule-node-menu button')].find((button) => (button.textContent || '').includes('属性'))
+  if (!property) throw new Error('node property item missing')
+  property.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
 })
 await React.act(async () => {
   findButton('选择').click()

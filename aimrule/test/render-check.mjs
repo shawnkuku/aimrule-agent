@@ -252,6 +252,22 @@ if (!projectScopedCall) failed += 1
 
 const findButton = (label) => [...container.querySelectorAll('button')].find((button) => (button.textContent || '').includes(label))
 
+async function openNodeProperties(id) {
+  const card = container.querySelector(`[data-node-id="${id}"]`)
+  if (!card) throw new Error(`node ${id} not found`)
+  await React.act(async () => {
+    card.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 700, clientY: 300 }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const menu = container.querySelector('.aimrule-node-menu')
+  const property = menu ? [...menu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('属性')) : null
+  if (!property) throw new Error('node property menu item missing')
+  await React.act(async () => {
+    property.click()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+}
+
 /* ------------------------------------------------ canvas edge scrolling */
 
 const stageEl = container.querySelector('.aimrule-stage')
@@ -377,8 +393,11 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 const drawerAfterRelease = Boolean(container.querySelector('.aimrule-inspector'))
-const drawerDeferred = !drawerDuringDrag && selectedDuringDrag >= 2 && drawerAfterRelease && marqueeScrolled
-console.log(`${drawerDeferred ? 'PASS' : 'FAIL'} multi-select scrolls at the edge and keeps the drawer closed until release`)
+await openNodeProperties('n2')
+const propertyTitle = container.querySelector('.aimrule-inspector h3')
+const propertyOpened = Boolean(propertyTitle && propertyTitle.textContent.includes('个节点'))
+const drawerDeferred = !drawerDuringDrag && selectedDuringDrag >= 2 && !drawerAfterRelease && marqueeScrolled && propertyOpened
+console.log(`${drawerDeferred ? 'PASS' : 'FAIL'} multi-select scrolls at the edge without opening the drawer until Properties is chosen`)
 if (!drawerDeferred) failed += 1
 
 /* ------------------------------------------------------ node type manager */
@@ -420,6 +439,7 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
 const injected = container.querySelector('[data-type="database"]')
+if (injected) await openNodeProperties(injected.getAttribute('data-node-id'))
 const dbSelect = [...container.querySelectorAll('.aimrule-inspector select')].find((select) => select.value === 'database')
 const typeManagerReady = optionalHiddenByDefault && Boolean(typeModal) && optionalShownAfterEnable && Boolean(injected && dbSelect)
 console.log(`${typeManagerReady ? 'PASS' : 'FAIL'} optional node types stay off until enabled, then can be added`)
@@ -594,11 +614,7 @@ await React.act(async () => {
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
-await React.act(async () => {
-  const card = container.querySelector('[data-node-id="n2"]')
-  card.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
-  window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
-})
+await openNodeProperties('n2')
 const fileInput = [...container.querySelectorAll('.aimrule-inspector input')].find((input) => input.value === 'src/policy.ts')
 const lineInput = [...container.querySelectorAll('.aimrule-inspector input[type="number"]')].find((input) => String(input.value) === '12')
 console.log(`${fileInput && lineInput ? 'PASS' : 'FAIL'} inspector exposes the node's code location`)
@@ -694,10 +710,12 @@ await React.act(async () => {
   card.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
 })
+const drawerClosedOnClick = !container.querySelector('.aimrule-inspector')
+await openNodeProperties('n2')
 const inspectorVisible = Boolean(container.querySelector('.aimrule-inspector'))
 const noInTabChat = !container.innerHTML.includes('aimrule-chatbar')
-console.log(`${inspectorVisible && noInTabChat ? 'PASS' : 'FAIL'} selecting a node opens the inspector without an in-tab chat`)
-if (!(inspectorVisible && noInTabChat)) failed += 1
+console.log(`${drawerClosedOnClick && inspectorVisible && noInTabChat ? 'PASS' : 'FAIL'} selecting a node keeps the drawer closed until Properties is chosen`)
+if (!(drawerClosedOnClick && inspectorVisible && noInTabChat)) failed += 1
 
 const nudgedBefore = parseFloat(container.querySelector('[data-node-id="n2"]').style.left)
 await React.act(async () => {
@@ -758,6 +776,7 @@ await React.act(async () => {
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
 })
 const marqueeSelected = container.querySelectorAll('.aimrule-node[data-selected="true"]').length
+await openNodeProperties('n2')
 const inspectorCount = container.querySelector('.aimrule-inspector h3')
 await React.act(async () => {
   const card = container.querySelector('[data-node-id="n2"]')
@@ -969,10 +988,6 @@ await React.act(async () => {
 })
 const drawerHiddenOnModuleClick = !container.querySelector('.aimrule-inspector')
 await React.act(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 340))
-})
-const moduleDrawerDelayed = drawerHiddenOnModuleClick && Boolean(container.querySelector('.aimrule-inspector'))
-await React.act(async () => {
   const moduleCard = container.querySelector('[data-node-id="m1"]')
   moduleCard.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0 }))
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
@@ -982,8 +997,8 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 30))
 })
 const crumbs = Boolean(container.querySelector('.aimrule-canvas-crumbs'))
-console.log(`${moduleDrawerDelayed ? 'PASS' : 'FAIL'} a module click delays the drawer so double-click can enter`)
-if (!moduleDrawerDelayed) failed += 1
+console.log(`${drawerHiddenOnModuleClick ? 'PASS' : 'FAIL'} clicking a module does not open the drawer, so double-click can enter`)
+if (!drawerHiddenOnModuleClick) failed += 1
 const home = container.querySelector('.aimrule-crumb-home')
 await React.act(async () => {
   if (home) home.click()

@@ -2311,7 +2311,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [toast, setToast] = useState(null);
     const [syncState, setSyncState] = useState("loading");
     const [marquee, setMarquee] = useState(null);
-    const [selecting, setSelecting] = useState(false);
+    const [inspectorOpen, setInspectorOpen] = useState(false);
     const [pendingEdge, setPendingEdge] = useState(null);
     const [connectTarget, setConnectTarget] = useState(null);
     const [panning, setPanning] = useState(false);
@@ -2346,7 +2346,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const interactionRef = useRef(null);
     const contentBoundsRef = useRef(null);
     const scrollbarDragRef = useRef(false);
-    const drawerTimerRef = useRef(0);
     const canvasScrollRef = useRef(null);
     const saveTimerRef = useRef(null);
     const savedDocRef = useRef(null);
@@ -2376,19 +2375,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     useEffect(() => {
       docRef.current = doc;
     }, [doc]);
-    const cancelModuleInspector = useCallback(() => {
-      if (!drawerTimerRef.current) return;
-      clearTimeout(drawerTimerRef.current);
-      drawerTimerRef.current = 0;
-    }, []);
-    const scheduleModuleInspector = useCallback(() => {
-      cancelModuleInspector();
-      drawerTimerRef.current = setTimeout(() => {
-        drawerTimerRef.current = 0;
-        setSelecting(false);
-      }, 300);
-    }, [cancelModuleInspector]);
-    useEffect(() => () => cancelModuleInspector(), [cancelModuleInspector]);
     useEffect(() => {
       if (!ready) return void 0;
       const stage = stageRef.current;
@@ -2878,6 +2864,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     }, [ready]);
     const drill = useCallback((id) => {
       setFocusId(id);
+      setInspectorOpen(false);
       setSelection([]);
       setSelectedEdge(null);
       const next = { x: 60, y: 60, k: 1 };
@@ -3079,7 +3066,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = ids;
         }
         setSelectedEdge(null);
-        setSelecting(true);
+        setInspectorOpen(false);
         const start = toWorld(event.clientX, event.clientY);
         const origins = {};
         for (const item of current2.nodes) if (ids.includes(item.id)) origins[item.id] = { ...posOf(item) };
@@ -3116,11 +3103,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const onMove = (moveEvent) => track(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
           interactionRef.current = null;
-          if (node.type === "module" && !moved) scheduleModuleInspector();
-          else {
-            cancelModuleInspector();
-            setSelecting(false);
-          }
           stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
@@ -3135,7 +3117,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onUp);
       },
-      [cancelModuleInspector, moveNodes, pushHistoryOnce, scheduleModuleInspector, stopEdgeScroll, toWorld]
+      [moveNodes, pushHistoryOnce, stopEdgeScroll, toWorld]
     );
     const beginConnect = useCallback(
       (event, node) => {
@@ -3255,7 +3237,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = [];
         }
         setSelectedEdge(null);
-        setSelecting(true);
+        setInspectorOpen(false);
         const baseSelection = additive ? selectionRef.current : [];
         let last = { clientX: event.clientX, clientY: event.clientY };
         const compute = (clientX, clientY) => {
@@ -3301,7 +3283,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const onMove = (moveEvent) => compute(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
           interactionRef.current = null;
-          setSelecting(false);
           setMarquee(null);
           stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);
@@ -3328,10 +3309,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           const id = nodeHost.getAttribute("data-node-id");
           const inSelection = selectionRef.current.includes(id);
           const ids = inSelection ? [...selectionRef.current] : [id];
-          if (!inSelection && (selectionRef.current.length > 0 || selectedEdge)) {
-            setSelection([]);
-            selectionRef.current = [];
+          if (!inSelection) {
+            setSelection([id]);
+            selectionRef.current = [id];
             setSelectedEdge(null);
+            setInspectorOpen(false);
           }
           setNodeMenu({
             x: Math.max(8, Math.min(event.clientX - rect.left, rect.width - 222)),
@@ -3501,6 +3483,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       [flowId, notify, project, props]
     );
     useEffect(() => {
+      setInspectorOpen(false);
       setSourcePicker(false);
       setSourcePickerNavigate(false);
       setSourceTargetId("");
@@ -3512,6 +3495,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       const next = props && typeof props.sessionId === "string" ? props.sessionId : "";
       if (!next || next === sessionId) return;
       setSessionId(next);
+      setInspectorOpen(false);
       setSourcePicker(false);
       setSourcePickerNavigate(false);
       setSourceTargetId("");
@@ -5004,8 +4988,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 onDoubleClick: (event) => {
                   if (node.type === "module") {
                     event.stopPropagation();
-                    cancelModuleInspector();
-                    setSelecting(false);
+                    setInspectorOpen(false);
                     drill(node.id);
                   }
                 },
@@ -5141,6 +5124,21 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               {
                 className: "aimrule-add-item",
                 onClick: () => {
+                  setSelection(nodeMenu.ids);
+                  selectionRef.current = nodeMenu.ids;
+                  setSelectedEdge(null);
+                  setInspectorOpen(true);
+                  setNodeMenu(null);
+                }
+              },
+              h("span", { className: "aimrule-menu-glyph" }, "\u25A4"),
+              "\u5C5E\u6027"
+            ),
+            h(
+              "button",
+              {
+                className: "aimrule-add-item",
+                onClick: () => {
                   copySelection(nodeMenu.ids);
                   setNodeMenu(null);
                 }
@@ -5187,7 +5185,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             )
           ) : null
         ),
-        (single || selectedEdgeObj || selection.length > 1) && !selecting ? h(
+        (single || selection.length > 1) && inspectorOpen || selectedEdgeObj ? h(
           "aside",
           { className: "aimrule-inspector" },
           h(
@@ -5217,6 +5215,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 "data-kind": "ghost",
                 title: "\u5173\u95ED\u5C5E\u6027\u9762\u677F",
                 onClick: () => {
+                  setInspectorOpen(false);
                   setSelection([]);
                   setSelectedEdge(null);
                 }

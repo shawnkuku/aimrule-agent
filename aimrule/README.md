@@ -91,8 +91,9 @@ legacy Office import.
    branch change, or a code-driven extraction; the Agent uses
    `aimrule_generate`, `aimrule_parse_code`, or `aimrule_canvas`.
 4. **Refine** — drag nodes, connect handles, double-click a module to enter it;
-   the right inspector edits the selected node. On a narrow tab the inspector
-   becomes a drawer over the canvas.
+   click a node to select it. Right-click a node and choose **属性** to open the
+   inspector and edit it. On a narrow tab the inspector becomes a drawer over the
+   canvas.
 5. **Trace** — a node that quotes source code shows `§ file:line`. Click it, or
    use the inspector's single **定位** action, to open the workspace file at that
    line; the file preview then reveals the workspace navigator beside it with the
@@ -112,12 +113,12 @@ legacy Office import.
   and both can be dragged.
 - Drag a node to move; drag its right handle to connect; double-click a module to
   enter it.
-- Right-click a node for copy, insert-into-main-chat, merge, or delete; right-click
-  blank space to create/copy/paste.
+- Right-click a node for **属性**, copy, insert-into-main-chat, merge, or delete;
+  right-click blank space to create/copy/paste.
 - Auto layout offers **vertical** (default, top-to-bottom) and **horizontal**
   (left-to-right) from the toolbar or the More tools menu.
-- A marquee or node drag updates the selection live, but the inspector drawer
-  appears only after the mouse is released.
+- Clicking or marquee-selecting nodes only updates the selection. The inspector
+  drawer opens from a node's right-click **属性** item.
 - Arrow keys nudge selected nodes (Shift = 10px); ⌘Z / ⇧⌘Z undo/redo; Esc closes
   an overlay or goes up one module level.
 
@@ -271,8 +272,8 @@ PDF / 旧版 Office 时需要。
    上下文（名称、flow id、工作区、选中节点）插入输入框，或在节点右键选
    **插入主对话**。Agent 会用 `aimrule_generate`、`aimrule_parse_code`、
    `aimrule_canvas` 等工具更新画布。
-4. **调整**：拖节点、拉连线、双击模块进入；右侧检查器编辑选中节点。页签较窄时，
-   检查器会变成覆盖在画布右侧的抽屉。
+4. **调整**：拖节点、拉连线、双击模块进入；单击节点只选中，右键节点选 **属性**
+   才打开右侧检查器编辑。页签较窄时，检查器会变成覆盖在画布右侧的抽屉。
 5. **溯源**：引用了源码的节点会显示 `§ 文件:行`。点它，或点检查器里唯一的
    **定位**，会在记录的行号打开工作区文件，预览旁自动展开文件树并定位到该文件。
    还没有记录文件时，**定位** 会先打开工作区文件选择器，选中后直接跳到该文件。
@@ -286,10 +287,10 @@ PDF / 旧版 Office 时需要。
   单纯悬停边缘或拖动单个节点不会触发。内容超出视口时底部和右侧出现可拖动的
   横向/纵向滚动条。
 - 拖节点移动；拖右侧端点连线；双击模块进入内部。
-- 右键节点：复制、插入主对话、合并模块、删除；右键空白：新建/复制/粘贴。
+- 右键节点：属性、复制、插入主对话、合并模块、删除；右键空白：新建/复制/粘贴。
 - 自动布局提供 **纵向**（默认，自上而下）和 **横向**（从左到右），在工具条或
   「更多工具」菜单里选择。
-- 框选或拖动节点时，选中状态实时更新，但检查器抽屉在松开鼠标后才出现。
+- 单击或框选节点只更新选中状态；检查器抽屉要通过节点右键的 **属性** 打开。
 - 方向键微调（Shift = 10px）；⌘Z / ⇧⌘Z 撤销重做；Esc 关闭浮层或返回上一层模块。
 
 ### 节点类型
