@@ -1,7 +1,7 @@
-import { h, useState, useEffect, useRef, useCallback, useMemo, createPortal } from './react.js'
+import { h, useState, useEffect, useRef, useCallback, useMemo, createPortal, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, nodeContextText, baseName } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, isCodeFilePath } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, ProjectPicker } from './components.jsx'
 
@@ -38,6 +38,138 @@ async function request(path, options) {
     throw error
   }
   return data
+}
+
+/* ------------------------------------------------- workspace file tree */
+
+/** One context per injected React instance; created lazily inside the plugin factory. */
+let workspaceTreeContext = null
+
+function getWorkspaceTreeContext() {
+  if (workspaceTreeContext === null) workspaceTreeContext = createContext(null)
+  return workspaceTreeContext
+}
+
+/**
+ * The native `sidebar.files.tree` Factory draws rows and handles expansion;
+ * this accessory supplies the row's size/count and the reference mark.
+ */
+function WorkspaceTreeAccessory({ entry }) {
+  const tree = useContext(getWorkspaceTreeContext())
+  if (!tree) return null
+  const directory = entry.meta && entry.meta.kind === 'directory'
+  const state = tree.refState(entry.path)
+  const meta = directory
+    ? `${tree.counts.get(entry.path) || 0} 文件`
+    : entry.meta && entry.meta.size
+      ? formatBytes(entry.meta.size)
+      : ''
+  return h(
+    'span',
+    { className: 'aimrule-tree-accessory' },
+    meta ? h('span', { className: 'aimrule-tree-meta' }, meta) : null,
+    state !== 'none'
+      ? h(
+          'span',
+          { className: 'aimrule-tree-referenced', title: state === 'direct' ? '已引用' : '已在引用的文件夹中' },
+          '✓',
+        )
+      : null,
+  )
+}
+
+/** Stable options: the Factory compares the local slot selection by identity. */
+const WORKSPACE_TREE_OPTIONS = { slots: { accessory: WorkspaceTreeAccessory } }
+
+/**
+ * The dependency-free tree used when the Harness file-tree Factory is not part
+ * of the composition. It is a component so its rows are built only when this
+ * fallback actually draws, not on every page render.
+ */
+function WorkspaceFileTreeFallback({ nodes, filter, expanded, refState, togglePath, toggleExpanded, openMenu }) {
+  const renderNode = (node, depth) => {
+    const state = refState(node.path)
+    if (node.type === 'dir') {
+      const open = Boolean(filter.trim()) || expanded[node.path] !== false
+      const toggle = () => toggleExpanded((current) => ({ ...current, [node.path]: !open }))
+      return h(
+        'div',
+        { key: node.path, className: 'aimrule-tree-group' },
+        h(
+          'div',
+          {
+            className: 'aimrule-tree-row',
+            style: { paddingLeft: `${6 + depth * 16}px` },
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': open,
+            title: '右键添加文件夹到对话框',
+            onClick: toggle,
+            onContextMenu: (event) => openMenu(event, { path: node.path, name: node.name, type: 'dir' }),
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                toggle()
+              }
+            },
+          },
+          h('span', { className: 'aimrule-tree-toggle', 'aria-hidden': true }, open ? '▾' : '▸'),
+          h('span', { className: 'aimrule-menu-glyph' }, '▦'),
+          h('span', { className: 'aimrule-picker-label' }, node.name),
+          h('span', { className: 'aimrule-picker-meta' }, `${countTreeFiles(node)} 文件`),
+          state !== 'none'
+            ? h(
+                'span',
+                { className: 'aimrule-tree-referenced', title: state === 'direct' ? '已引用' : '已在引用的文件夹中' },
+                '✓',
+              )
+            : null,
+        ),
+        open
+          ? h(
+              'div',
+              { className: 'aimrule-tree-children' },
+              ...node.children.map((child) => renderNode(child, depth + 1)),
+            )
+          : null,
+      )
+    }
+    const add = () => togglePath({ path: node.path, type: 'file' })
+    return h(
+      'div',
+      {
+        key: node.path,
+        className: 'aimrule-picker-row aimrule-tree-row',
+        role: 'button',
+        tabIndex: 0,
+        title: '点击或右键添加文件到对话框',
+        style: { paddingLeft: `${6 + depth * 16 + 22}px` },
+        onClick: add,
+        onContextMenu: (event) => openMenu(event, { path: node.path, name: node.name, type: 'file' }),
+        onKeyDown: (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            add()
+          }
+        },
+      },
+      h('span', { className: 'aimrule-menu-glyph' }, '§'),
+      h('span', { className: 'aimrule-picker-label' }, node.name),
+      node.size ? h('span', { className: 'aimrule-picker-meta' }, formatBytes(node.size)) : null,
+      state !== 'none'
+        ? h(
+            'span',
+            { className: 'aimrule-tree-referenced', title: state === 'direct' ? '已引用' : '已在引用的文件夹中' },
+            '✓',
+          )
+        : null,
+    )
+  }
+  return h(
+    'div',
+    { className: 'aimrule-picker-list aimrule-file-tree' },
+    ...nodes.map((node) => renderNode(node, 0)),
+  )
 }
 
 /* -------------------------------------------------------------- components */
@@ -152,6 +284,8 @@ export default function AimRulePage(props) {
   const [workspaceLoading, setWorkspaceLoading] = useState(false)
   const [workspaceFilter, setWorkspaceFilter] = useState('')
   const [workspaceExpanded, setWorkspaceExpanded] = useState({})
+  const [workspaceTruncated, setWorkspaceTruncated] = useState(false)
+  const [workspaceMenu, setWorkspaceMenu] = useState(null)
   const [transcriptItems, setTranscriptItems] = useState([])
   const [transcriptLoading, setTranscriptLoading] = useState(false)
   const [selectedMessages, setSelectedMessages] = useState([])
@@ -1146,9 +1280,12 @@ export default function AimRulePage(props) {
       const data = await request(`/aimrule/api/workspace/tree${workspaceQuery}`, { method: 'GET' })
       const entries = Array.isArray(data.entries) ? data.entries : []
       setWorkspaceEntries(entries)
-      const topLevel = {}
-      for (const node of buildWorkspaceTree(entries)) if (node.type === 'dir') topLevel[node.path] = true
-      setWorkspaceExpanded(topLevel)
+      setWorkspaceTruncated(Boolean(data.truncated))
+      // Expand every directory on first load: readers open this picker to see
+      // the whole workspace, not to hunt for nested folder toggles.
+      const expanded = {}
+      for (const path of workspaceTreeDirectoryPaths(buildWorkspaceTree(entries))) expanded[path] = true
+      setWorkspaceExpanded(expanded)
     } catch (caught) {
       setError(caught.message || '读取工作区文件失败')
     } finally {
@@ -1233,6 +1370,13 @@ export default function AimRulePage(props) {
       const text = source || typed
       const instruction = source ? typed : ''
       if (text.trim().length < 10 && instruction.length < 1) throw new Error('请补充至少 10 个字的材料，或写清提炼要求')
+      const typedLooksLikeCode =
+        /(^|\n)\s*(?:export\s+)?(?:async\s+)?(?:function|class|def)\s+\w+/.test(typed) ||
+        /(^|\n)\s*(?:export\s+)?(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*=>/.test(typed)
+      const codeSource =
+        refPaths.some((item) => isCodeFilePath(item.path)) ||
+        uploads.some((item) => isCodeFilePath(item.path || item.name)) ||
+        typedLooksLikeCode
       const data = await request('/aimrule/api/generate', {
         method: 'POST',
         body: JSON.stringify({
@@ -1241,6 +1385,7 @@ export default function AimRulePage(props) {
           mode: 'merge',
           project,
           flow: flowId,
+          ...(codeSource ? { kind: 'code' } : {}),
         }),
       })
       let next = data.state
@@ -1830,6 +1975,11 @@ export default function AimRulePage(props) {
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      if (workspaceMenu && event.key === 'Escape') {
+        event.preventDefault()
+        setWorkspaceMenu(null)
+        return
+      }
       const target = event.target
       const tag = target && target.tagName ? target.tagName.toLowerCase() : ''
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || (target && target.isContentEditable)) return
@@ -1863,13 +2013,15 @@ export default function AimRulePage(props) {
             moreMenu ||
             addMenu ||
             canvasMenu ||
-            nodeMenu,
+            nodeMenu ||
+            workspaceMenu,
         )
         setSelection([])
         setSelectedEdge(null)
         setModal(null)
         setCanvasMenu(null)
         setNodeMenu(null)
+        setWorkspaceMenu(null)
         setComposerMenu(false)
         setComposerPicker(null)
         setModulePanel(false)
@@ -1908,7 +2060,7 @@ export default function AimRulePage(props) {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [addMenu, canvasMenu, composerMenu, composerPicker, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, toolsMenu, undo])
+  }, [addMenu, canvasMenu, composerMenu, composerPicker, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, toolsMenu, undo, workspaceMenu])
 
   /* -------------------------------------------------------------- derived */
 
@@ -1916,6 +2068,88 @@ export default function AimRulePage(props) {
     () => filterWorkspaceTree(buildWorkspaceTree(workspaceEntries), workspaceFilter),
     [workspaceEntries, workspaceFilter],
   )
+  const workspaceFlat = useMemo(() => flattenWorkspaceTree(workspaceTree), [workspaceTree])
+  const workspaceDirPaths = useMemo(() => workspaceTreeDirectoryPaths(workspaceTree), [workspaceTree])
+  const workspaceAllOpen =
+    workspaceDirPaths.length > 0 && workspaceDirPaths.every((path) => workspaceExpanded[path] !== false)
+  const workspaceExpandedPaths = useMemo(() => {
+    if (workspaceFilter.trim()) return workspaceDirPaths
+    return workspaceDirPaths.filter((path) => workspaceExpanded[path] !== false)
+  }, [workspaceDirPaths, workspaceExpanded, workspaceFilter])
+  const workspaceNativeEntries = useMemo(
+    () =>
+      workspaceFlat.map((node) => ({
+        path: node.path,
+        name: node.name,
+        meta: {
+          kind: node.type === 'dir' ? 'directory' : 'file',
+          ...(node.type === 'file' && node.size ? { size: node.size } : {}),
+        },
+      })),
+    [workspaceFlat],
+  )
+  const workspaceFileCounts = useMemo(() => workspaceTreeFileCounts(workspaceTree), [workspaceTree])
+  const handleWorkspaceToggle = useCallback((entry, expanded) => {
+    setWorkspaceExpanded((state) => ({ ...state, [entry.path]: expanded }))
+  }, [])
+  const handleWorkspaceOpen = useCallback(
+    (entry) => {
+      togglePathRef({ path: entry.path, type: 'file' })
+    },
+    [togglePathRef],
+  )
+  const openWorkspaceMenu = useCallback((event, entry) => {
+    if (!event || typeof event.preventDefault !== 'function') return
+    event.preventDefault()
+    event.stopPropagation()
+    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1280
+    const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800
+    const x = Math.max(8, Math.min(Number(event.clientX) || 8, viewportWidth - 236))
+    const y = Math.max(8, Math.min(Number(event.clientY) || 8, viewportHeight - 110))
+    setWorkspaceMenu({ entry, x, y })
+  }, [])
+  const workspaceRowTriggerProps = useCallback(
+    (entry, kind) => ({
+      onContextMenu: (event) => openWorkspaceMenu(event, entry),
+      title: kind === 'directory' ? '右键添加文件夹到对话框' : '点击或右键添加文件到对话框',
+    }),
+    [openWorkspaceMenu],
+  )
+  const workspaceTreeInput = useMemo(
+    () => ({
+      root: '',
+      entries: workspaceNativeEntries,
+      expanded: workspaceExpandedPaths,
+      ...(workspaceFilter.trim() ? { highlight: workspaceFilter.trim() } : {}),
+      onToggle: handleWorkspaceToggle,
+      onOpen: handleWorkspaceOpen,
+      rowTriggerProps: workspaceRowTriggerProps,
+    }),
+    [
+      workspaceFilter,
+      workspaceNativeEntries,
+      workspaceExpandedPaths,
+      handleWorkspaceOpen,
+      handleWorkspaceToggle,
+      workspaceRowTriggerProps,
+    ],
+  )
+  const workspaceSelection = useMemo(() => {
+    const direct = new Set(refPaths.map((item) => item.path))
+    const selectedDirs = refPaths.filter((item) => item.type === 'dir').map((item) => item.path)
+    const refState = (path) =>
+      direct.has(path)
+        ? 'direct'
+        : selectedDirs.some((dir) => path.startsWith(dir === '/' ? dir : `${dir}/`))
+          ? 'covered'
+          : 'none'
+    return { refState, counts: workspaceFileCounts }
+  }, [refPaths, workspaceFileCounts])
+  const setAllWorkspaceExpanded = (open) => {
+    const next = {}
+    for (const path of workspaceDirPaths) next[path] = open
+    setWorkspaceExpanded(next)
+  }
   const visibleModules = useMemo(() => {
     const query = moduleFilter.trim().toLowerCase()
     if (!query) return modules
@@ -1981,60 +2215,27 @@ export default function AimRulePage(props) {
   const single = selectedNodes.length === 1 ? selectedNodes[0] : null
   const selectedEdgeObj = selectedEdge ? current.edges.find((edge) => edge.id === selectedEdge) || null : null
   const path = focusId ? pathOf(current, focusId) : []
+  const workspaceMenuState = workspaceMenu ? workspaceSelection.refState(workspaceMenu.entry.path) : 'none'
 
-  const renderWorkspaceNode = (node, depth) => {
-    const selected = refPaths.some((item) => item.path === node.path)
-    if (node.type === 'dir') {
-      const open = Boolean(workspaceFilter.trim()) || Boolean(workspaceExpanded[node.path])
-      return h(
-        'div',
-        { key: node.path, className: 'aimrule-tree-group' },
-        h(
-          'div',
-          { className: 'aimrule-tree-row', style: { paddingLeft: `${6 + depth * 14}px` } },
-          h(
-            'button',
-            {
-              className: 'aimrule-tree-toggle',
-              title: open ? '收起' : '展开',
-              onClick: () => setWorkspaceExpanded((current) => ({ ...current, [node.path]: !current[node.path] })),
-            },
-            open ? '▾' : '▸',
-          ),
-          h('input', {
-            type: 'checkbox',
-            checked: selected,
-            onChange: () => togglePathRef({ path: node.path, type: 'dir' }),
-          }),
-          h('span', { className: 'aimrule-menu-glyph' }, '▦'),
-          h('span', { className: 'aimrule-picker-label' }, node.name),
-          h('span', { className: 'aimrule-picker-meta' }, `${countTreeFiles(node)} 文件`),
-        ),
-        open
-          ? h(
-              'div',
-              { className: 'aimrule-tree-children' },
-              ...node.children.map((child) => renderWorkspaceNode(child, depth + 1)),
-            )
-          : null,
-      )
-    }
-    return h(
-      'label',
-      {
-        key: node.path,
-        className: 'aimrule-picker-row aimrule-tree-row',
-        style: { paddingLeft: `${6 + depth * 14 + 22}px` },
-      },
-      h('input', {
-        type: 'checkbox',
-        checked: selected,
-        onChange: () => togglePathRef({ path: node.path, type: 'file' }),
-      }),
-      h('span', { className: 'aimrule-menu-glyph' }, '§'),
-      h('span', { className: 'aimrule-picker-label' }, node.name),
-      node.size ? h('span', { className: 'aimrule-picker-meta' }, formatBytes(node.size)) : null,
+  const renderWorkspaceTree = () => {
+    const fallback = h(WorkspaceFileTreeFallback, {
+      nodes: workspaceTree,
+      filter: workspaceFilter,
+      expanded: workspaceExpanded,
+      refState: workspaceSelection.refState,
+      togglePath: togglePathRef,
+      toggleExpanded: setWorkspaceExpanded,
+      openMenu: openWorkspaceMenu,
+    })
+    const renderFactorySlot = props && props.renderFactorySlot
+    if (typeof renderFactorySlot !== 'function') return fallback
+    const TreeContext = getWorkspaceTreeContext()
+    const native = renderFactorySlot(
+      'sidebar.files.tree',
+      workspaceTreeInput,
+      { ...WORKSPACE_TREE_OPTIONS, fallback },
     )
+    return h(TreeContext.Provider, { value: workspaceSelection }, native)
   }
 
   const modulePreview = visibleModules.find((entry) => entry.key === modulePreviewKey) || visibleModules[0] || null
@@ -2864,16 +3065,6 @@ export default function AimRulePage(props) {
               h(
                 'div',
                 { className: 'aimrule-composer-box' },
-                h(
-                  'button',
-                  {
-                    className: 'aimrule-composer-add',
-                    title: '添加引用或附件',
-                    'aria-label': '添加引用或附件',
-                    onClick: () => setComposerMenu((open) => !open),
-                  },
-                  '＋',
-                ),
                 h('textarea', {
                   ref: composerRef,
                   className: 'aimrule-composer-input',
@@ -2889,15 +3080,60 @@ export default function AimRulePage(props) {
                   },
                 }),
                 h(
-                  'button',
-                  {
-                    className: 'aimrule-composer-send',
-                    title: '生成',
-                    'aria-label': '生成',
-                    onClick: submitComposer,
-                    disabled: busy === 'generate' || !composerReady,
-                  },
-                  busy === 'generate' ? '…' : '↑',
+                  'div',
+                  { className: 'aimrule-composer-bar' },
+                  h(
+                    'div',
+                    { className: 'aimrule-composer-tools' },
+                    h(
+                      'button',
+                      {
+                        className: 'aimrule-composer-add',
+                        title: '添加引用或附件',
+                        'aria-label': '添加引用或附件',
+                        onClick: () => setComposerMenu((open) => !open),
+                      },
+                      h(
+                        'svg',
+                        { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true },
+                        h('path', {
+                          d: 'M8 3v10M3 8h10',
+                          fill: 'none',
+                          stroke: 'currentColor',
+                          strokeWidth: 1.5,
+                          strokeLinecap: 'round',
+                        }),
+                      ),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'aimrule-composer-trailing' },
+                    h(
+                      'button',
+                      {
+                        className: 'aimrule-composer-send',
+                        title: '生成',
+                        'aria-label': '生成',
+                        onClick: submitComposer,
+                        disabled: busy === 'generate' || !composerReady,
+                      },
+                      busy === 'generate'
+                        ? '…'
+                        : h(
+                            'svg',
+                            { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true },
+                            h('path', {
+                              d: 'M8 12.5V3.5M4.4 7.1 8 3.5l3.6 3.6',
+                              fill: 'none',
+                              stroke: 'currentColor',
+                              strokeWidth: 1.7,
+                              strokeLinecap: 'round',
+                              strokeLinejoin: 'round',
+                            }),
+                          ),
+                    ),
+                  ),
                 ),
               ),
               h(
@@ -2985,6 +3221,18 @@ export default function AimRulePage(props) {
                             ? '引用对话记录'
                             : '引用工作区文件/文件夹',
                       ),
+                      composerPicker === 'workspace' && workspaceDirPaths.length > 0
+                        ? h(
+                            'button',
+                            {
+                              className: 'aimrule-btn',
+                              'data-kind': 'ghost',
+                              disabled: workspaceLoading,
+                              onClick: () => setAllWorkspaceExpanded(!workspaceAllOpen),
+                            },
+                            workspaceAllOpen ? '全部收起' : '全部展开',
+                          )
+                        : null,
                       h('button', { className: 'aimrule-btn', 'data-kind': 'ghost', onClick: () => setComposerPicker(null) }, '✕'),
                     ),
                     composerPicker === 'nodes'
@@ -3057,7 +3305,7 @@ export default function AimRulePage(props) {
                           )
                         : h(
                             'div',
-                            { className: 'aimrule-picker-body' },
+                            { className: 'aimrule-picker-body aimrule-picker-body-tree' },
                             h('input', {
                               className: 'aimrule-input',
                               value: workspaceFilter,
@@ -3068,9 +3316,17 @@ export default function AimRulePage(props) {
                               ? h('p', { className: 'aimrule-hint' }, '正在读取工作区…')
                               : h(
                                   'div',
-                                  { className: 'aimrule-picker-list aimrule-file-tree' },
-                                  ...workspaceTree.map((node) => renderWorkspaceNode(node, 0)),
+                                  {
+                                    className: 'aimrule-file-tree-scroll',
+                                    onScroll: () => {
+                                      if (workspaceMenu) setWorkspaceMenu(null)
+                                    },
+                                  },
+                                  renderWorkspaceTree(),
                                 ),
+                            workspaceTruncated && !workspaceLoading
+                              ? h('p', { className: 'aimrule-hint aimrule-hint-warn' }, '文件较多，列表已截断；请用搜索缩小范围。')
+                              : null,
                             !workspaceLoading && workspaceTree.length === 0
                               ? h('p', { className: 'aimrule-hint' }, '工作区里没有可引用的文件。')
                               : null,
@@ -3109,14 +3365,48 @@ export default function AimRulePage(props) {
             )
           : null,
         toast ? h('div', { className: 'aimrule-toast', 'data-tone': toast.tone }, toast.text) : null,
-        canvasMenu || nodeMenu
+        canvasMenu || nodeMenu || workspaceMenu
           ? h('div', {
               className: 'aimrule-flow-mask',
               onClick: () => {
                 setCanvasMenu(null)
                 setNodeMenu(null)
+                setWorkspaceMenu(null)
               },
             })
+          : null,
+        workspaceMenu
+          ? h(
+              'div',
+              {
+                className: 'aimrule-canvas-menu aimrule-workspace-ref-menu',
+                style: { left: workspaceMenu.x, top: workspaceMenu.y },
+                onMouseDown: (event) => event.stopPropagation(),
+                onContextMenu: (event) => event.preventDefault(),
+              },
+              h('div', { className: 'aimrule-canvas-menu-title' }, workspaceMenu.entry.name),
+              h(
+                'button',
+                {
+                  className: 'aimrule-add-item',
+                  disabled: workspaceMenuState === 'covered',
+                  onClick: () => {
+                    if (workspaceMenuState === 'covered') return
+                    togglePathRef({
+                      path: workspaceMenu.entry.path,
+                      type: workspaceMenu.entry.type === 'dir' ? 'dir' : 'file',
+                    })
+                    setWorkspaceMenu(null)
+                  },
+                },
+                h('span', { className: 'aimrule-menu-glyph' }, workspaceMenuState === 'direct' ? '−' : '＋'),
+                workspaceMenuState === 'direct'
+                  ? `取消引用${workspaceMenu.entry.type === 'dir' ? '文件夹' : '文件'}`
+                  : workspaceMenuState === 'covered'
+                    ? '已包含在引用的文件夹中'
+                    : `添加${workspaceMenu.entry.type === 'dir' ? '文件夹' : '文件'}到对话框`,
+              ),
+            )
           : null,
         canvasMenu
           ? h(
@@ -4107,6 +4397,7 @@ export function AimRuleLauncher(props) {
                 h(AimRulePage, {
                   useSessions: props.useSessions,
                   useWorkspaces: props.useWorkspaces,
+                  renderFactorySlot: props.renderFactorySlot,
                   sessionId,
                   readCurrentSession: () => sessionId,
                   defaultProject: projectPath,

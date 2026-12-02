@@ -90,6 +90,9 @@ legacy Office import.
    **切换** to choose/create a canvas, or the clock button for **画布历史**.
 3. **Describe or attach** — type a rule, or `+` to add conversation records,
    canvas nodes/modules, workspace files/folders, or uploads. Press Enter.
+   The workspace picker uses the Harness file tree: folders start open and
+   toggle on click; right-click a row to add that file or folder to the dialog
+   (clicking a file row toggles it too).
 4. **Refine** — drag nodes, connect handles, double-click a module to enter it;
    the right inspector edits the selected node.
 5. **Verify and ship** — run **测试** (Tests), then **导出** (Export) for Mermaid,
@@ -131,7 +134,7 @@ legacy Office import.
 | Tool | Purpose |
 | --- | --- |
 | `aimrule_generate` | Policy text / chat log → nested rule graph. |
-| `aimrule_parse_code` | Source file → recovered branches and calculations. |
+| `aimrule_parse_code` | Source file + relative imports + called methods → nested modules with recovered branches and calculations. |
 | `aimrule_canvas` | Read the canvas, or replace it with a constructed graph. |
 | `aimrule_test` | Generate or run the canvas tests. |
 | `aimrule_export` | Write the four engineering artifacts. |
@@ -230,7 +233,9 @@ PDF / 旧版 Office 时需要。
 2. **选画布**：工作区已锁定为当前会话；用 **切换** 选/建画布，或点时钟按钮打开
    **画布历史**。
 3. **描述或引用**：输入规则，或用 `+` 引用对话记录、画布节点/模块、工作区文件/
-   文件夹、上传附件，按 Enter 生成。
+   文件夹、上传附件，按 Enter 生成。工作区选择器使用 Harness 原生文件树：目录默认
+   展开，点击文件夹行可展开/收起；右键行选“添加到对话框”即可引用文件或文件夹，
+   点击文件行也能切换引用。
 4. **调整**：拖节点、拉连线、双击模块进入；右侧检查器编辑选中节点。
 5. **验证并交付**：点 **测试** 跑用例，点 **导出** 拿 Mermaid、伪代码、YAML 和
    测试用例。
@@ -263,7 +268,7 @@ PDF / 旧版 Office 时需要。
 | 工具 | 作用 |
 | --- | --- |
 | `aimrule_generate` | 条文/对话 → 嵌套规则图。 |
-| `aimrule_parse_code` | 源码 → 还原分支与计算。 |
+| `aimrule_parse_code` | 源码、相对导入及被调用方法 → 嵌套模块与还原的分支、计算。 |
 | `aimrule_canvas` | 读取画布，或用构造好的图替换。 |
 | `aimrule_test` | 生成或运行画布测试。 |
 | `aimrule_export` | 写四类工程产物。 |

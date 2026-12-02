@@ -339,6 +339,9 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
 const workspaceRows = container.querySelectorAll('.aimrule-tree-row').length
+const treeCheckboxes = container.querySelectorAll('.aimrule-tree-row input').length
+console.log(`${treeCheckboxes === 0 ? 'PASS' : 'FAIL'} workspace tree has no checkboxes`)
+if (treeCheckboxes !== 0) failed += 1
 let fileTreeWheelOk = false
 let canvasWheelOk = false
 await React.act(async () => {
@@ -358,8 +361,8 @@ await React.act(async () => {
 console.log(`${fileTreeWheelOk && canvasWheelOk ? 'PASS' : 'FAIL'} file tree wheel scrolls without canvas hijack`)
 if (!(fileTreeWheelOk && canvasWheelOk)) failed += 1
 await React.act(async () => {
-  const inputs = [...container.querySelectorAll('.aimrule-tree-row input')]
-  if (inputs[1]) inputs[1].click()
+  const fileRow = [...container.querySelectorAll('.aimrule-tree-row')].find((row) => (row.textContent || '').includes('policy.md'))
+  if (fileRow) fileRow.click()
 })
 await React.act(async () => {
   findButton('完成').click()
@@ -376,8 +379,14 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
 await React.act(async () => {
-  const folder = container.querySelector('.aimrule-tree-row input')
-  if (folder) folder.click()
+  const folder = container.querySelector('.aimrule-tree-row')
+  if (folder) folder.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 120 }))
+})
+const workspaceMenu = container.querySelector('.aimrule-workspace-ref-menu')
+console.log(`${workspaceMenu ? 'PASS' : 'FAIL'} right-clicking a folder opens the reference menu`)
+if (!workspaceMenu) failed += 1
+await React.act(async () => {
+  findButton('添加文件夹到对话框').click()
 })
 await React.act(async () => {
   findButton('完成').click()

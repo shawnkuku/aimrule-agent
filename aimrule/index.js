@@ -10,7 +10,7 @@
  */
 
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { inflateRawSync, inflateSync } from 'node:zlib'
 import { join, resolve, sep } from 'node:path'
@@ -20,7 +20,8 @@ import { MAX_NODES, TYPES, normalizeState, str } from './host/state.js'
 
 export { normalizeState }
 import { StoreManager } from './host/storage.js'
-import { EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
+import { collectCodeSources } from './host/code-source.js'
+import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
 export const name = 'aimrule'
 export const inject = ['tools', 'webServer']
@@ -48,9 +49,13 @@ export function graphIssues(nodes, edges) {
       if (parent && parent.type !== 'module') issues.push(`节点 ${node.id} 的父节点不是 module`)
     }
   }
+  const scopeOfNode = new Map(nodes.map((node) => [node.id, node.parentId || null]))
   for (const edge of edges) {
     if (!ids.has(edge.source)) issues.push(`连线 ${edge.id} 的 source 不存在：${edge.source}`)
     if (!ids.has(edge.target)) issues.push(`连线 ${edge.id} 的 target 不存在：${edge.target}`)
+    if (ids.has(edge.source) && ids.has(edge.target) && scopeOfNode.get(edge.source) !== scopeOfNode.get(edge.target)) {
+      issues.push(`连线 ${edge.id} 跨越了模块层级（${edge.source} 与 ${edge.target} 不在同一层），请在同一层用 module 节点相连`)
+    }
   }
   return issues
 }
@@ -125,7 +130,12 @@ function textContent(content) {
     .trim()
 }
 
-const WORKSPACE_SKIP = new Set(['node_modules', '.git', '.aimrule', 'aimrule-export', 'dist', 'build', '.next', 'out', '.DS_Store'])
+// Directories that never make useful rule sources: package installs, the
+// repository database, and AimRule's own flow storage. Everything else is
+// listed, including build output, so the tree is complete rather than curated.
+const WORKSPACE_SKIP = new Set(['node_modules', '.git', '.aimrule'])
+const WORKSPACE_MAX_ENTRIES = 5000
+const WORKSPACE_MAX_DEPTH = 24
 
 async function workspaceRoot(project, defaultDir) {
   const path = typeof project === 'string' ? project.trim() : ''
@@ -135,12 +145,29 @@ async function workspaceRoot(project, defaultDir) {
   return root
 }
 
+/**
+ * Walk a workspace once and return a flat, complete listing.
+ *
+ * The walker follows symlinks (with a visited-realpath guard so a link cycle
+ * cannot hang the request) and reports whether a safety cap cut the listing,
+ * so the browser can say the tree is incomplete instead of silently dropping
+ * subtrees. Hidden dot entries stay out, mirroring the Harness file tree.
+ */
 async function walkWorkspace(root, options = {}) {
-  const max = options.max || 600
-  const depth = options.depth || 5
+  const max = Number(options.max) > 0 ? Number(options.max) : WORKSPACE_MAX_ENTRIES
+  const depth = Number(options.depth) > 0 ? Number(options.depth) : WORKSPACE_MAX_DEPTH
   const entries = []
+  let truncated = false
+  // Only the current ancestor chain prevents symlink cycles; two links to the
+  // same directory are both listed, as the native file tree does.
+  const ancestors = new Set()
+  const rootReal = await realpath(root).catch(() => root)
+  ancestors.add(rootReal)
   async function walk(directory, prefix, level) {
-    if (level > depth || entries.length >= max) return
+    if (entries.length >= max) {
+      truncated = true
+      return
+    }
     let list = []
     try {
       list = await readdir(directory, { withFileTypes: true })
@@ -149,21 +176,37 @@ async function walkWorkspace(root, options = {}) {
     }
     list.sort((a, b) => a.name.localeCompare(b.name))
     for (const item of list) {
-      if (entries.length >= max) break
+      if (entries.length >= max) {
+        truncated = true
+        break
+      }
       if (item.name.startsWith('.') || WORKSPACE_SKIP.has(item.name)) continue
       const path = prefix ? `${prefix}/${item.name}` : item.name
       const full = join(directory, item.name)
-      if (item.isDirectory()) {
+      const isLink = item.isSymbolicLink()
+      const info = isLink || item.isFile() ? await stat(full).catch(() => null) : null
+      if (item.isDirectory() || (info && info.isDirectory())) {
+        // Plain directories cannot cycle; only a symlink needs the real path
+        // check against the current ancestor chain.
+        const real = isLink ? await realpath(full).catch(() => null) : null
+        if (real !== null && ancestors.has(real)) continue
         entries.push({ path, name: item.name, type: 'dir' })
+        if (level >= depth) {
+          truncated = true
+          continue
+        }
+        if (real !== null) ancestors.add(real)
         await walk(full, path, level + 1)
-      } else if (item.isFile()) {
-        const info = await stat(full).catch(() => null)
-        if (info && info.size <= 20_000_000) entries.push({ path, name: item.name, type: 'file', size: info.size })
+        if (real !== null) ancestors.delete(real)
+      } else if (item.isFile() || (info && info.isFile())) {
+        // Size is only shown in the picker; ingestion applies its own limit,
+        // so a large file is still listed rather than silently missing.
+        entries.push({ path, name: item.name, type: 'file', ...(info ? { size: info.size } : {}) })
       }
     }
   }
   await walk(root, '', 0)
-  return entries
+  return { entries, truncated }
 }
 
 function decodeXmlEntities(value) {
@@ -586,8 +629,8 @@ export function apply(ctx, config = {}) {
     },
     async workspaceTree({ project } = {}) {
       const root = await workspaceRoot(project, defaultDir)
-      const entries = await walkWorkspace(root)
-      return { ok: true, root, entries }
+      const { entries, truncated } = await walkWorkspace(root)
+      return { ok: true, root, entries, truncated }
     },
     async ingest({ files, project, paths } = {}) {
       if ((!Array.isArray(files) || files.length === 0) && (!Array.isArray(paths) || paths.length === 0)) {
@@ -650,7 +693,7 @@ export function apply(ctx, config = {}) {
           }
           if (info.isDirectory()) {
             const tree = await walkWorkspace(full, { max: 200 })
-            for (const entry of tree) {
+            for (const entry of tree.entries) {
               if (entry.type !== 'file') continue
               collected.push({ name: `${input}/${entry.path}`, full: join(full, entry.path) })
             }
@@ -668,9 +711,10 @@ export function apply(ctx, config = {}) {
       const text = blocks.join('\n\n')
       return { ok: true, text, chars: text.length, files: report }
     },
-    async generate({ text, instruction, mode, project, flow }) {
+    async generate({ text, instruction, mode, project, flow, kind }) {
       const sourceText = String(text || '').slice(0, MAX_SOURCE_CHARS)
       if (sourceText.trim().length < 10) throw new Error('请提供至少 10 个字的规则文本')
+      const system = kind === 'code' ? CODE_EXTRACT_SYSTEM : EXTRACT_SYSTEM
       const prompt = [
         `业务目标：${instruction || '忠实还原给定材料中的业务规则'}`,
         '',
@@ -679,7 +723,7 @@ export function apply(ctx, config = {}) {
         sourceText,
         '"""',
       ].join('\n')
-      const { value, attempts } = await generateWithRepair(ctx, EXTRACT_SYSTEM, prompt, (parsed) => {
+      const { value, attempts } = await generateWithRepair(ctx, system, prompt, (parsed) => {
         const graph = {
           nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
           edges: Array.isArray(parsed.edges) ? parsed.edges : [],
@@ -1026,10 +1070,11 @@ export function apply(ctx, config = {}) {
   ctx.tools.register({
     name: 'aimrule_generate',
     description:
-      'Extract an executable business-rule graph from policy text, chat logs, or a business description and write it to the AimRule canvas. Returns node/edge counts; the user then refines it visually.',
+      'Extract an executable business-rule graph from policy text, chat logs, a business description, or source code and write it to the AimRule canvas. Returns node/edge counts; the user then refines it visually.',
     parameters: {
-      source_text: { type: 'string', description: 'The material to model (policy clauses, chat log, business description).' },
+      source_text: { type: 'string', description: 'The material to model (policy clauses, chat log, business description, or source code).' },
       instruction: { type: 'string', description: 'Optional modelling goal, e.g. which part to focus on or the desired granularity.' },
+      kind: { type: 'string', enum: ['text', 'code'], description: 'Use code when source_text is source code, so functions become nested modules.' },
       mode: { type: 'string', enum: ['replace', 'merge'], description: 'replace the canvas (default) or merge into it.' },
       flow: { type: 'string', description: 'Flowchart id inside the workspace; omit to use the most recently updated flowchart.' },
     },
@@ -1057,7 +1102,7 @@ export function apply(ctx, config = {}) {
       ],
     },
     async execute(args, exec) {
-      const result = await api.generate({ text: args.source_text, instruction: args.instruction, mode: args.mode, project: sessionProject(exec), flow: args.flow })
+      const result = await api.generate({ text: args.source_text, instruction: args.instruction, mode: args.mode, project: sessionProject(exec), flow: args.flow, kind: args.kind === 'code' ? 'code' : undefined })
       return {
         ok: true,
         nodes: result.state.nodes.length,
@@ -1072,9 +1117,10 @@ export function apply(ctx, config = {}) {
   ctx.tools.register({
     name: 'aimrule_parse_code',
     description:
-      'Reverse-engineer business logic from an existing source file: reads the file from the calling session working directory and writes the recovered branches and calculations to the AimRule canvas.',
+      'Reverse-engineer business logic from an existing source file: reads the file, its relative imports, and directly called methods, focuses on an entry method (or the first method with a branch), and writes the recovered branches and calculations to the AimRule canvas as nested modules.',
     parameters: {
       path: { type: 'string', description: 'Source file path, relative to the session working directory.' },
+      method: { type: 'string', description: 'Optional function/method name to focus on for class-based code; defaults to the first method with a branch.' },
       mode: { type: 'string', enum: ['replace', 'merge'], description: 'replace the canvas (default) or merge into it.' },
       flow: { type: 'string', description: 'Flowchart id inside the workspace; omit to use the most recently updated flowchart.' },
     },
@@ -1107,23 +1153,32 @@ export function apply(ctx, config = {}) {
       const baseDir =
         exec && exec.agent && directory && typeof directory.get === 'function' ? directory.get(exec.agent.session) : defaultDir
       const full = resolve(baseDir, args.path)
-      const text = await readFile(full, 'utf8')
+      const collected = await collectCodeSources(full, baseDir, { method: args.method })
+      const text = collected.files
+        .map((file) => `${file.kind === 'method' ? '### 方法' : '### 文件'}：${file.path}\n${file.text}`)
+        .join('\n\n')
       if (text.trim().length < 20) throw new Error('源码内容过短，无法提炼')
       const result = await api.generate({
-        text: text.slice(0, MAX_SOURCE_CHARS),
+        text,
         instruction:
-          '这是现有源代码。请逆向还原其中的业务判断、计算与查表逻辑；忽略日志、空值防御、框架样板等纯技术细节，保留业务分支与阈值。',
+          '这是现有源代码（含相对导入的文件）。请逆向还原其中的业务判断、计算与查表逻辑；忽略日志、空值防御、框架样板等纯技术细节，保留业务分支与阈值。按函数/方法建 module，把函数内部逻辑放进 module 内，不要平铺到最外层。',
         mode: args.mode || 'replace',
         project: baseDir,
         flow: args.flow,
+        kind: 'code',
       })
+      const notes = Array.isArray(result.notes) ? [...result.notes] : []
+      if (collected.focus) notes.unshift(`已聚焦方法 ${collected.focus}，并展开其直接调用的方法。`)
+      if (collected.truncated) {
+        notes.push(`源码较多，仅包含 ${collected.files.length} 个文件 / ${collected.chars} 字；未包含的调用规则可能缺失。`)
+      }
       return {
         ok: true,
         nodes: result.state.nodes.length,
         edges: result.state.edges.length,
         attempts: result.attempts,
         project: result.state.project.name,
-        notes: result.notes,
+        notes,
       }
     },
   })

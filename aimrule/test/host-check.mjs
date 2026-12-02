@@ -135,6 +135,19 @@ assert.ok(cycle && cycle.includes('a') && cycle.includes('b'))
 assert.ok(!graphIssues(cycleNodes, cycleEdges).some((issue) => issue.includes('循环')))
 console.log('PASS cycle graphs pass structural validation')
 
+const scopeNodes = [
+  { id: 's', type: 'start', data: { label: '开始' } },
+  { id: 'm', type: 'module', data: { label: '模块' } },
+  { id: 'inner', type: 'action', parentId: 'm', data: { label: '模块内动作' } },
+  { id: 'e', type: 'end', data: { label: '结束' } },
+]
+assert.equal(graphIssues(scopeNodes, [{ id: 'ok', source: 'm', target: 'e' }]).filter((issue) => issue.includes('跨越')).length, 0)
+assert.ok(
+  graphIssues(scopeNodes, [{ id: 'cross', source: 'inner', target: 'e' }]).some((issue) => issue.includes('跨越了模块层级')),
+  'cross-scope edges are rejected',
+)
+console.log('PASS graph validation keeps edges inside one module scope')
+
 /* --------------------------------------------------------- llm endpoints */
 
 const llmWorkspace = await mkdtemp(join(tmpdir(), 'aimrule-llm-'))
@@ -258,10 +271,17 @@ const q = `?project=${encodeURIComponent(workspace)}`
 
 await mkdir(join(workspace, 'docs'), { recursive: true })
 await writeFile(join(workspace, 'docs', 'policy.md'), '# 审批规则\n状态为例外的，转人工复核。', 'utf8')
+await mkdir(join(workspace, 'a', 'b', 'c', 'd', 'e', 'f'), { recursive: true })
+await writeFile(join(workspace, 'a', 'b', 'c', 'd', 'e', 'f', 'deep.txt'), '六层目录里的文件', 'utf8')
+await mkdir(join(workspace, 'dist'), { recursive: true })
+await writeFile(join(workspace, 'dist', 'built.js'), 'console.log(1)', 'utf8')
 const tree = await call(undefined, `/aimrule/api/workspace/tree${q}`, 'GET')
 assert.equal(tree.status, 200)
+assert.equal(tree.data.truncated, false)
 assert.ok(tree.data.entries.some((entry) => entry.path === 'docs' && entry.type === 'dir'))
 assert.ok(tree.data.entries.some((entry) => entry.path === 'docs/policy.md' && entry.type === 'file'))
+assert.ok(tree.data.entries.some((entry) => entry.path === 'a/b/c/d/e/f/deep.txt' && entry.type === 'file'))
+assert.ok(tree.data.entries.some((entry) => entry.path === 'dist/built.js' && entry.type === 'file'))
 const byPath = await call({ project: workspace, paths: ['docs'] }, '/aimrule/api/ingest')
 assert.equal(byPath.status, 200)
 assert.match(byPath.data.text, /转人工复核/)

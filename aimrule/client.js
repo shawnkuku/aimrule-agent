@@ -34,6 +34,12 @@
   function useCallback(fn, deps) {
     return getReact().useCallback(fn, deps);
   }
+  function createContext(value) {
+    return getReact().createContext(value);
+  }
+  function useContext(context) {
+    return getReact().useContext(context);
+  }
 
   // src/flow-model.js
   var NODE_W = 240;
@@ -179,6 +185,10 @@
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     });
   }
+  var CODE_FILE_RE = /\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|swift|scala|lua|sh|bash|zsh|sql)$/i;
+  function isCodeFilePath(path) {
+    return CODE_FILE_RE.test(String(path || ""));
+  }
   function formatBytes(bytes) {
     const value = Number(bytes) || 0;
     if (value < 1024) return `${value} B`;
@@ -223,6 +233,33 @@
     if (!node) return 0;
     if (node.type !== "dir") return 1;
     return node.children.reduce((sum, child) => sum + countTreeFiles(child), 0);
+  }
+  function flattenWorkspaceTree(nodes) {
+    const flat = [];
+    const walk = (list) => {
+      for (const node of Array.isArray(list) ? list : []) {
+        flat.push(node);
+        if (node.type === "dir") walk(node.children);
+      }
+    };
+    walk(nodes);
+    return flat;
+  }
+  function workspaceTreeDirectoryPaths(nodes) {
+    return flattenWorkspaceTree(nodes).filter((node) => node.type === "dir").map((node) => node.path);
+  }
+  function workspaceTreeFileCounts(nodes) {
+    const counts = /* @__PURE__ */ new Map();
+    const walk = (node) => {
+      if (!node) return 0;
+      if (node.type !== "dir") return 1;
+      let total = 0;
+      for (const child of node.children || []) total += walk(child);
+      counts.set(node.path, total);
+      return total;
+    };
+    for (const node of Array.isArray(nodes) ? nodes : []) walk(node);
+    return counts;
   }
   function nodeContextText(doc, ids) {
     if (!doc) return "";
@@ -532,35 +569,40 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-step-num{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--aim-accent-soft);color:var(--aim-accent);font-size:10px;font-weight:700}
 .aimrule-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .aimrule-kind{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--aim-muted);border:.5px solid var(--aim-line);border-radius:999px;padding:3px 9px}
-.aimrule-hero{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px 180px;text-align:center;pointer-events:none}
+.aimrule-hero{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px 210px;text-align:center;pointer-events:none}
 .aimrule-hero .aimrule-eyebrow{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--aim-accent)}
 .aimrule-hero h2{margin:0;font-size:24px;line-height:1.3;font-weight:600;letter-spacing:-.01em;color:var(--aim-text)}
 .aimrule-hero p{margin:0;max-width:540px;font-size:12.5px;line-height:1.7;color:var(--aim-muted)}
 .aimrule-hero-link{pointer-events:auto;border:0;background:transparent;color:var(--aim-accent);font:inherit;font-size:12px;cursor:pointer;padding:4px 8px;border-radius:8px}
 .aimrule-hero-link:hover{background:var(--aim-hover)}
-.aimrule-composer{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);z-index:16;width:min(760px, calc(100% - 80px));display:flex;flex-direction:column;gap:6px}
+.aimrule-composer{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:16;width:min(760px, calc(100% - 80px));display:flex;flex-direction:column;gap:8px}
 .aimrule-composer-chips{display:flex;flex-wrap:wrap;gap:4px;max-height:76px;overflow:auto;padding:0 4px}
 .aimrule-composer-chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--aim-muted);background:color-mix(in srgb, var(--aim-layer) 88%, transparent);border:.5px solid var(--aim-line);border-radius:999px;padding:3px 6px 3px 9px;max-width:280px;white-space:nowrap}
 .aimrule-composer-chip button{border:0;background:transparent;color:var(--aim-muted);cursor:pointer;font-size:10px;padding:0 2px;line-height:1}
 .aimrule-composer-chip button:hover{color:var(--aim-danger)}
-.aimrule-composer-box{display:flex;align-items:flex-end;gap:6px;padding:7px;background:color-mix(in srgb, var(--aim-layer) 94%, transparent);border:.5px solid var(--aim-line-strong);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.28);backdrop-filter:blur(16px)}
-.aimrule-composer-add{width:30px;height:30px;flex:none;border:0;border-radius:50%;background:transparent;color:var(--aim-muted);font-size:18px;cursor:pointer;display:grid;place-items:center}
-.aimrule-composer-add:hover{background:var(--aim-hover);color:var(--aim-text)}
-.aimrule-composer-input{flex:1;min-width:0;border:0;background:transparent;color:var(--aim-text);font:inherit;font-size:13px;line-height:1.6;padding:9px 2px;outline:none;resize:none;field-sizing:content;min-height:54px;max-height:180px;overflow-y:auto}
-.aimrule-composer-input::placeholder{color:var(--aim-muted)}
-.aimrule-composer-send{width:30px;height:30px;flex:none;border:0;border-radius:50%;background:var(--aim-action);color:var(--aim-action-ink);font-size:15px;font-weight:600;cursor:pointer;display:grid;place-items:center}
-.aimrule-composer-send:hover{background:var(--aim-action-hover)}
-.aimrule-composer-send:disabled{opacity:.35;cursor:default}
-.aimrule-composer-foot{display:flex;align-items:center;gap:8px;padding:0 6px;font-size:11px;color:var(--aim-muted)}
+.aimrule-composer-box{display:flex;flex-direction:column;gap:12px;padding-top:8px;background:var(--dsw-specific-input-major, var(--aim-layer));border:.5px solid var(--dsw-alias-border-l2, var(--aim-line));border-radius:var(--dsw-radius-panel, 18px);box-shadow:var(--dsw-elevation-soft, 0 14px 40px rgba(0,0,0,.16))}
+.aimrule-composer-input{width:100%;border:0;background:transparent;color:var(--aim-text);font:inherit;font-size:var(--dsh-content-font-size, 14px);line-height:24px;padding:4px 12px 0 14px;outline:none;resize:none;field-sizing:content;min-height:52px;max-height:220px;overflow-y:auto}
+.aimrule-composer-input::placeholder{color:var(--dsw-alias-label-caption, var(--aim-muted))}
+.aimrule-composer-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 8px 6px;min-width:0}
+.aimrule-composer-tools{display:flex;align-items:center;gap:12px;min-width:0}
+.aimrule-composer-add{width:28px;height:28px;flex:none;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-specific-selector, var(--aim-hover));color:var(--aim-text);cursor:pointer;display:grid;place-items:center;padding:0}
+.aimrule-composer-add:hover{background:var(--dsw-alias-interactive-bg-hover-solid, var(--aim-hover))}
+.aimrule-composer-trailing{display:flex;align-items:center;gap:12px;flex:none;margin-left:auto}
+.aimrule-composer-send{width:34px;height:34px;flex:none;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-button-info-fill, var(--aim-accent));color:var(--dsw-alias-label-on-color, #fff);font-size:15px;font-weight:600;cursor:pointer;display:grid;place-items:center;transition:background-color .1s ease}
+.aimrule-composer-send:hover:not(:disabled){background:var(--dsw-alias-button-info-hover, var(--aim-accent))}
+.aimrule-composer-send:disabled{opacity:.4;cursor:default}
+.aimrule-composer-foot{display:flex;align-items:center;gap:8px;padding:0 8px;font-size:11px;color:var(--aim-muted)}
 .aimrule-composer-hint{font-size:11px;color:var(--aim-muted)}
 .aimrule-composer-menu{position:absolute;left:0;bottom:calc(100% + 8px);width:230px;z-index:18;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.30);padding:6px;display:flex;flex-direction:column;gap:2px}
 .aimrule-composer-menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:var(--aim-text);text-align:left;cursor:pointer;font:inherit;font-size:12px}
 .aimrule-composer-menu-item:hover{background:var(--aim-hover)}
 .aimrule-menu-glyph{width:14px;text-align:center;color:var(--aim-muted);font-size:12px;flex:none}
 .aimrule-composer-picker{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:min(560px,100%);max-height:420px;z-index:18;background:var(--aim-layer);border:.5px solid var(--aim-line-strong);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.30);display:flex;flex-direction:column;overflow:hidden}
-.aimrule-picker-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:.5px solid var(--aim-line);font-size:12px}
+.aimrule-picker-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:.5px solid var(--aim-line);font-size:12px;flex:none}
 .aimrule-picker-head b{flex:1;font-weight:600}
 .aimrule-picker-body{padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+.aimrule-picker-body-tree{overflow:hidden;flex:1 1 auto}
+.aimrule-picker-body-tree .aimrule-input{flex:none}
 .aimrule-picker-list{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
 .aimrule-picker-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px;font-size:11.5px;color:var(--aim-muted);cursor:pointer;min-width:0}
 .aimrule-picker-row:hover{background:var(--aim-hover)}
@@ -568,15 +610,22 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-picker-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--aim-text)}
 .aimrule-picker-meta{flex:none;font-size:10px;color:var(--aim-muted)}
 .aimrule-picker-row-chat{align-items:flex-start}
-.aimrule-file-tree{display:flex;flex-direction:column;gap:1px}
-.aimrule-tree-group{display:flex;flex-direction:column;gap:1px}
-.aimrule-tree-row{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:7px;font-size:11.5px;color:var(--aim-muted);cursor:pointer;min-width:0}
+.aimrule-file-tree-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;font-size:12.5px;color:var(--aim-text);margin:0 -4px;padding:0 4px}
+.aimrule-picker-body-tree .aimrule-picker-list{max-height:none;overflow:visible}
+.aimrule-file-tree{display:flex;flex-direction:column;gap:2px;min-width:0}
+.aimrule-tree-group{display:flex;flex-direction:column;gap:2px}
+.aimrule-tree-row{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;font-size:12px;line-height:1.4;color:var(--aim-muted);cursor:pointer;min-width:0}
 .aimrule-tree-row:hover{background:var(--aim-hover)}
-.aimrule-tree-row input{flex:none}
-.aimrule-tree-toggle{width:16px;height:16px;flex:none;border:0;background:transparent;color:var(--aim-muted);font-size:9px;cursor:pointer;display:grid;place-items:center;padding:0;border-radius:4px}
-.aimrule-tree-toggle:hover{background:var(--aim-hover);color:var(--aim-text)}
-.aimrule-tree-children{display:flex;flex-direction:column;gap:1px}
-.aimrule-picker-foot{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:.5px solid var(--aim-line)}
+.aimrule-tree-row:focus-visible{outline:2px solid var(--aim-accent);outline-offset:-1px}
+.aimrule-tree-toggle{width:16px;height:16px;flex:none;background:transparent;color:var(--aim-muted);font-size:9px;display:grid;place-items:center;padding:0;border-radius:4px}
+.aimrule-tree-row:hover .aimrule-tree-toggle{color:var(--aim-text)}
+.aimrule-tree-children{display:flex;flex-direction:column;gap:2px}
+.aimrule-tree-accessory{display:flex;align-items:center;gap:8px;flex:none;padding-left:4px}
+.aimrule-tree-meta{font-size:10px;color:var(--aim-muted);white-space:nowrap}
+.aimrule-tree-referenced{flex:none;font-size:11px;font-weight:700;color:var(--aim-accent);line-height:1}
+.aimrule-workspace-ref-menu{position:fixed;z-index:41;width:228px}
+.aimrule-hint-warn{color:var(--aim-danger)}
+.aimrule-picker-foot{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:.5px solid var(--aim-line);flex:none}
 .aimrule-picker-foot .aimrule-btn{height:26px;font-size:11px}
 .aimrule-composer-mask{position:fixed;inset:0;z-index:15}
 .aimrule-panel-section{padding:14px 16px;border-bottom:.5px solid var(--aim-line);display:flex;flex-direction:column;gap:11px}
@@ -701,7 +750,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 @media (max-width:720px){.aimrule-launcher-mask{padding:8px}.aimrule-launcher{width:96vw;height:94vh}}
 
 .aimrule-btn:focus-visible,.aimrule-flow-option:focus-visible,.aimrule-tree-row:focus-visible,.aimrule-crumb:focus-visible,.aimrule-module-pick:focus-visible,.aimrule-module-add:focus-visible{outline:2px solid var(--aim-accent);outline-offset:1px}
-.aimrule-field input:focus-visible,.aimrule-field textarea:focus-visible,.aimrule-field select:focus-visible,.aimrule-composer-input:focus-visible,.aimrule-run-input:focus-visible,.aimrule-run-expect:focus-visible{border-color:var(--aim-accent);box-shadow:0 0 0 2px var(--aim-accent-soft);outline:none}
+.aimrule-field input:focus-visible,.aimrule-field textarea:focus-visible,.aimrule-field select:focus-visible,.aimrule-run-input:focus-visible,.aimrule-run-expect:focus-visible{border-color:var(--aim-accent);box-shadow:0 0 0 2px var(--aim-accent-soft);outline:none}
 
 `;
 
@@ -1825,6 +1874,108 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     }
     return data;
   }
+  var workspaceTreeContext = null;
+  function getWorkspaceTreeContext() {
+    if (workspaceTreeContext === null) workspaceTreeContext = createContext(null);
+    return workspaceTreeContext;
+  }
+  function WorkspaceTreeAccessory({ entry }) {
+    const tree = useContext(getWorkspaceTreeContext());
+    if (!tree) return null;
+    const directory = entry.meta && entry.meta.kind === "directory";
+    const state = tree.refState(entry.path);
+    const meta = directory ? `${tree.counts.get(entry.path) || 0} \u6587\u4EF6` : entry.meta && entry.meta.size ? formatBytes(entry.meta.size) : "";
+    return h(
+      "span",
+      { className: "aimrule-tree-accessory" },
+      meta ? h("span", { className: "aimrule-tree-meta" }, meta) : null,
+      state !== "none" ? h(
+        "span",
+        { className: "aimrule-tree-referenced", title: state === "direct" ? "\u5DF2\u5F15\u7528" : "\u5DF2\u5728\u5F15\u7528\u7684\u6587\u4EF6\u5939\u4E2D" },
+        "\u2713"
+      ) : null
+    );
+  }
+  var WORKSPACE_TREE_OPTIONS = { slots: { accessory: WorkspaceTreeAccessory } };
+  function WorkspaceFileTreeFallback({ nodes, filter, expanded, refState, togglePath, toggleExpanded, openMenu }) {
+    const renderNode = (node, depth) => {
+      const state = refState(node.path);
+      if (node.type === "dir") {
+        const open = Boolean(filter.trim()) || expanded[node.path] !== false;
+        const toggle = () => toggleExpanded((current) => ({ ...current, [node.path]: !open }));
+        return h(
+          "div",
+          { key: node.path, className: "aimrule-tree-group" },
+          h(
+            "div",
+            {
+              className: "aimrule-tree-row",
+              style: { paddingLeft: `${6 + depth * 16}px` },
+              role: "button",
+              tabIndex: 0,
+              "aria-expanded": open,
+              title: "\u53F3\u952E\u6DFB\u52A0\u6587\u4EF6\u5939\u5230\u5BF9\u8BDD\u6846",
+              onClick: toggle,
+              onContextMenu: (event) => openMenu(event, { path: node.path, name: node.name, type: "dir" }),
+              onKeyDown: (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  toggle();
+                }
+              }
+            },
+            h("span", { className: "aimrule-tree-toggle", "aria-hidden": true }, open ? "\u25BE" : "\u25B8"),
+            h("span", { className: "aimrule-menu-glyph" }, "\u25A6"),
+            h("span", { className: "aimrule-picker-label" }, node.name),
+            h("span", { className: "aimrule-picker-meta" }, `${countTreeFiles(node)} \u6587\u4EF6`),
+            state !== "none" ? h(
+              "span",
+              { className: "aimrule-tree-referenced", title: state === "direct" ? "\u5DF2\u5F15\u7528" : "\u5DF2\u5728\u5F15\u7528\u7684\u6587\u4EF6\u5939\u4E2D" },
+              "\u2713"
+            ) : null
+          ),
+          open ? h(
+            "div",
+            { className: "aimrule-tree-children" },
+            ...node.children.map((child) => renderNode(child, depth + 1))
+          ) : null
+        );
+      }
+      const add = () => togglePath({ path: node.path, type: "file" });
+      return h(
+        "div",
+        {
+          key: node.path,
+          className: "aimrule-picker-row aimrule-tree-row",
+          role: "button",
+          tabIndex: 0,
+          title: "\u70B9\u51FB\u6216\u53F3\u952E\u6DFB\u52A0\u6587\u4EF6\u5230\u5BF9\u8BDD\u6846",
+          style: { paddingLeft: `${6 + depth * 16 + 22}px` },
+          onClick: add,
+          onContextMenu: (event) => openMenu(event, { path: node.path, name: node.name, type: "file" }),
+          onKeyDown: (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              add();
+            }
+          }
+        },
+        h("span", { className: "aimrule-menu-glyph" }, "\xA7"),
+        h("span", { className: "aimrule-picker-label" }, node.name),
+        node.size ? h("span", { className: "aimrule-picker-meta" }, formatBytes(node.size)) : null,
+        state !== "none" ? h(
+          "span",
+          { className: "aimrule-tree-referenced", title: state === "direct" ? "\u5DF2\u5F15\u7528" : "\u5DF2\u5728\u5F15\u7528\u7684\u6587\u4EF6\u5939\u4E2D" },
+          "\u2713"
+        ) : null
+      );
+    };
+    return h(
+      "div",
+      { className: "aimrule-picker-list aimrule-file-tree" },
+      ...nodes.map((node) => renderNode(node, 0))
+    );
+  }
   function pickCurrentSession(state) {
     const rows = Object.values(state && state.byId || {});
     const retained = rows.find((row) => row && row.retainedBy && row.retainedBy.mainView > 0);
@@ -1931,6 +2082,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [workspaceLoading, setWorkspaceLoading] = useState(false);
     const [workspaceFilter, setWorkspaceFilter] = useState("");
     const [workspaceExpanded, setWorkspaceExpanded] = useState({});
+    const [workspaceTruncated, setWorkspaceTruncated] = useState(false);
+    const [workspaceMenu, setWorkspaceMenu] = useState(null);
     const [transcriptItems, setTranscriptItems] = useState([]);
     const [transcriptLoading, setTranscriptLoading] = useState(false);
     const [selectedMessages, setSelectedMessages] = useState([]);
@@ -2831,9 +2984,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         const data = await request(`/aimrule/api/workspace/tree${workspaceQuery}`, { method: "GET" });
         const entries = Array.isArray(data.entries) ? data.entries : [];
         setWorkspaceEntries(entries);
-        const topLevel = {};
-        for (const node of buildWorkspaceTree(entries)) if (node.type === "dir") topLevel[node.path] = true;
-        setWorkspaceExpanded(topLevel);
+        setWorkspaceTruncated(Boolean(data.truncated));
+        const expanded = {};
+        for (const path2 of workspaceTreeDirectoryPaths(buildWorkspaceTree(entries))) expanded[path2] = true;
+        setWorkspaceExpanded(expanded);
       } catch (caught) {
         setError(caught.message || "\u8BFB\u53D6\u5DE5\u4F5C\u533A\u6587\u4EF6\u5931\u8D25");
       } finally {
@@ -2914,6 +3068,8 @@ ${data2.text}`);
         const text = source || typed;
         const instruction = source ? typed : "";
         if (text.trim().length < 10 && instruction.length < 1) throw new Error("\u8BF7\u8865\u5145\u81F3\u5C11 10 \u4E2A\u5B57\u7684\u6750\u6599\uFF0C\u6216\u5199\u6E05\u63D0\u70BC\u8981\u6C42");
+        const typedLooksLikeCode = /(^|\n)\s*(?:export\s+)?(?:async\s+)?(?:function|class|def)\s+\w+/.test(typed) || /(^|\n)\s*(?:export\s+)?(?:const|let|var)\s+\w+\s*=\s*(?:async\s*)?\([^)]*\)\s*=>/.test(typed);
+        const codeSource = refPaths.some((item) => isCodeFilePath(item.path)) || uploads.some((item) => isCodeFilePath(item.path || item.name)) || typedLooksLikeCode;
         const data = await request("/aimrule/api/generate", {
           method: "POST",
           body: JSON.stringify({
@@ -2921,7 +3077,8 @@ ${data2.text}`);
             instruction,
             mode: "merge",
             project,
-            flow: flowId
+            flow: flowId,
+            ...codeSource ? { kind: "code" } : {}
           })
         });
         let next = data.state;
@@ -3463,6 +3620,11 @@ ${data2.text}`);
     );
     useEffect(() => {
       const onKeyDown = (event) => {
+        if (workspaceMenu && event.key === "Escape") {
+          event.preventDefault();
+          setWorkspaceMenu(null);
+          return;
+        }
         const target = event.target;
         const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
         if (tag === "input" || tag === "textarea" || tag === "select" || target && target.isContentEditable) return;
@@ -3487,13 +3649,14 @@ ${data2.text}`);
         }
         if (event.key === "Escape") {
           const hadOverlay = Boolean(
-            modal || selection.length > 0 || selectedEdge || composerMenu || composerPicker || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu
+            modal || selection.length > 0 || selectedEdge || composerMenu || composerPicker || flowMenu || moreMenu || addMenu || canvasMenu || nodeMenu || workspaceMenu
           );
           setSelection([]);
           setSelectedEdge(null);
           setModal(null);
           setCanvasMenu(null);
           setNodeMenu(null);
+          setWorkspaceMenu(null);
           setComposerMenu(false);
           setComposerPicker(null);
           setModulePanel(false);
@@ -3532,11 +3695,86 @@ ${data2.text}`);
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
       };
-    }, [addMenu, canvasMenu, composerMenu, composerPicker, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, toolsMenu, undo]);
+    }, [addMenu, canvasMenu, composerMenu, composerPicker, copySelection, deleteSelection, drill, flowMenu, modal, modulePanel, moreMenu, nodeMenu, nudgeSelection, pasteNodes, redo, selectedEdge, selection.length, toolsMenu, undo, workspaceMenu]);
     const workspaceTree = useMemo(
       () => filterWorkspaceTree(buildWorkspaceTree(workspaceEntries), workspaceFilter),
       [workspaceEntries, workspaceFilter]
     );
+    const workspaceFlat = useMemo(() => flattenWorkspaceTree(workspaceTree), [workspaceTree]);
+    const workspaceDirPaths = useMemo(() => workspaceTreeDirectoryPaths(workspaceTree), [workspaceTree]);
+    const workspaceAllOpen = workspaceDirPaths.length > 0 && workspaceDirPaths.every((path2) => workspaceExpanded[path2] !== false);
+    const workspaceExpandedPaths = useMemo(() => {
+      if (workspaceFilter.trim()) return workspaceDirPaths;
+      return workspaceDirPaths.filter((path2) => workspaceExpanded[path2] !== false);
+    }, [workspaceDirPaths, workspaceExpanded, workspaceFilter]);
+    const workspaceNativeEntries = useMemo(
+      () => workspaceFlat.map((node) => ({
+        path: node.path,
+        name: node.name,
+        meta: {
+          kind: node.type === "dir" ? "directory" : "file",
+          ...node.type === "file" && node.size ? { size: node.size } : {}
+        }
+      })),
+      [workspaceFlat]
+    );
+    const workspaceFileCounts = useMemo(() => workspaceTreeFileCounts(workspaceTree), [workspaceTree]);
+    const handleWorkspaceToggle = useCallback((entry, expanded) => {
+      setWorkspaceExpanded((state) => ({ ...state, [entry.path]: expanded }));
+    }, []);
+    const handleWorkspaceOpen = useCallback(
+      (entry) => {
+        togglePathRef({ path: entry.path, type: "file" });
+      },
+      [togglePathRef]
+    );
+    const openWorkspaceMenu = useCallback((event, entry) => {
+      if (!event || typeof event.preventDefault !== "function") return;
+      event.preventDefault();
+      event.stopPropagation();
+      const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 1280;
+      const viewportHeight = typeof window !== "undefined" ? window.innerHeight : 800;
+      const x = Math.max(8, Math.min(Number(event.clientX) || 8, viewportWidth - 236));
+      const y = Math.max(8, Math.min(Number(event.clientY) || 8, viewportHeight - 110));
+      setWorkspaceMenu({ entry, x, y });
+    }, []);
+    const workspaceRowTriggerProps = useCallback(
+      (entry, kind) => ({
+        onContextMenu: (event) => openWorkspaceMenu(event, entry),
+        title: kind === "directory" ? "\u53F3\u952E\u6DFB\u52A0\u6587\u4EF6\u5939\u5230\u5BF9\u8BDD\u6846" : "\u70B9\u51FB\u6216\u53F3\u952E\u6DFB\u52A0\u6587\u4EF6\u5230\u5BF9\u8BDD\u6846"
+      }),
+      [openWorkspaceMenu]
+    );
+    const workspaceTreeInput = useMemo(
+      () => ({
+        root: "",
+        entries: workspaceNativeEntries,
+        expanded: workspaceExpandedPaths,
+        ...workspaceFilter.trim() ? { highlight: workspaceFilter.trim() } : {},
+        onToggle: handleWorkspaceToggle,
+        onOpen: handleWorkspaceOpen,
+        rowTriggerProps: workspaceRowTriggerProps
+      }),
+      [
+        workspaceFilter,
+        workspaceNativeEntries,
+        workspaceExpandedPaths,
+        handleWorkspaceOpen,
+        handleWorkspaceToggle,
+        workspaceRowTriggerProps
+      ]
+    );
+    const workspaceSelection = useMemo(() => {
+      const direct = new Set(refPaths.map((item) => item.path));
+      const selectedDirs = refPaths.filter((item) => item.type === "dir").map((item) => item.path);
+      const refState = (path2) => direct.has(path2) ? "direct" : selectedDirs.some((dir) => path2.startsWith(dir === "/" ? dir : `${dir}/`)) ? "covered" : "none";
+      return { refState, counts: workspaceFileCounts };
+    }, [refPaths, workspaceFileCounts]);
+    const setAllWorkspaceExpanded = (open) => {
+      const next = {};
+      for (const path2 of workspaceDirPaths) next[path2] = open;
+      setWorkspaceExpanded(next);
+    };
     const visibleModules = useMemo(() => {
       const query = moduleFilter.trim().toLowerCase();
       if (!query) return modules;
@@ -3595,57 +3833,26 @@ ${data2.text}`);
     const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
     const selectedEdgeObj = selectedEdge ? current.edges.find((edge) => edge.id === selectedEdge) || null : null;
     const path = focusId ? pathOf(current, focusId) : [];
-    const renderWorkspaceNode = (node, depth) => {
-      const selected = refPaths.some((item) => item.path === node.path);
-      if (node.type === "dir") {
-        const open = Boolean(workspaceFilter.trim()) || Boolean(workspaceExpanded[node.path]);
-        return h(
-          "div",
-          { key: node.path, className: "aimrule-tree-group" },
-          h(
-            "div",
-            { className: "aimrule-tree-row", style: { paddingLeft: `${6 + depth * 14}px` } },
-            h(
-              "button",
-              {
-                className: "aimrule-tree-toggle",
-                title: open ? "\u6536\u8D77" : "\u5C55\u5F00",
-                onClick: () => setWorkspaceExpanded((current2) => ({ ...current2, [node.path]: !current2[node.path] }))
-              },
-              open ? "\u25BE" : "\u25B8"
-            ),
-            h("input", {
-              type: "checkbox",
-              checked: selected,
-              onChange: () => togglePathRef({ path: node.path, type: "dir" })
-            }),
-            h("span", { className: "aimrule-menu-glyph" }, "\u25A6"),
-            h("span", { className: "aimrule-picker-label" }, node.name),
-            h("span", { className: "aimrule-picker-meta" }, `${countTreeFiles(node)} \u6587\u4EF6`)
-          ),
-          open ? h(
-            "div",
-            { className: "aimrule-tree-children" },
-            ...node.children.map((child) => renderWorkspaceNode(child, depth + 1))
-          ) : null
-        );
-      }
-      return h(
-        "label",
-        {
-          key: node.path,
-          className: "aimrule-picker-row aimrule-tree-row",
-          style: { paddingLeft: `${6 + depth * 14 + 22}px` }
-        },
-        h("input", {
-          type: "checkbox",
-          checked: selected,
-          onChange: () => togglePathRef({ path: node.path, type: "file" })
-        }),
-        h("span", { className: "aimrule-menu-glyph" }, "\xA7"),
-        h("span", { className: "aimrule-picker-label" }, node.name),
-        node.size ? h("span", { className: "aimrule-picker-meta" }, formatBytes(node.size)) : null
+    const workspaceMenuState = workspaceMenu ? workspaceSelection.refState(workspaceMenu.entry.path) : "none";
+    const renderWorkspaceTree = () => {
+      const fallback = h(WorkspaceFileTreeFallback, {
+        nodes: workspaceTree,
+        filter: workspaceFilter,
+        expanded: workspaceExpanded,
+        refState: workspaceSelection.refState,
+        togglePath: togglePathRef,
+        toggleExpanded: setWorkspaceExpanded,
+        openMenu: openWorkspaceMenu
+      });
+      const renderFactorySlot = props && props.renderFactorySlot;
+      if (typeof renderFactorySlot !== "function") return fallback;
+      const TreeContext = getWorkspaceTreeContext();
+      const native = renderFactorySlot(
+        "sidebar.files.tree",
+        workspaceTreeInput,
+        { ...WORKSPACE_TREE_OPTIONS, fallback }
       );
+      return h(TreeContext.Provider, { value: workspaceSelection }, native);
     };
     const modulePreview = visibleModules.find((entry) => entry.key === modulePreviewKey) || visibleModules[0] || null;
     const previewNodes = modulePreview ? (modulePreview.nodes || []).filter((node) => node.id !== modulePreview.moduleId) : [];
@@ -4426,16 +4633,6 @@ ${data2.text}`);
             h(
               "div",
               { className: "aimrule-composer-box" },
-              h(
-                "button",
-                {
-                  className: "aimrule-composer-add",
-                  title: "\u6DFB\u52A0\u5F15\u7528\u6216\u9644\u4EF6",
-                  "aria-label": "\u6DFB\u52A0\u5F15\u7528\u6216\u9644\u4EF6",
-                  onClick: () => setComposerMenu((open) => !open)
-                },
-                "\uFF0B"
-              ),
               h("textarea", {
                 ref: composerRef,
                 className: "aimrule-composer-input",
@@ -4451,15 +4648,58 @@ ${data2.text}`);
                 }
               }),
               h(
-                "button",
-                {
-                  className: "aimrule-composer-send",
-                  title: "\u751F\u6210",
-                  "aria-label": "\u751F\u6210",
-                  onClick: submitComposer,
-                  disabled: busy === "generate" || !composerReady
-                },
-                busy === "generate" ? "\u2026" : "\u2191"
+                "div",
+                { className: "aimrule-composer-bar" },
+                h(
+                  "div",
+                  { className: "aimrule-composer-tools" },
+                  h(
+                    "button",
+                    {
+                      className: "aimrule-composer-add",
+                      title: "\u6DFB\u52A0\u5F15\u7528\u6216\u9644\u4EF6",
+                      "aria-label": "\u6DFB\u52A0\u5F15\u7528\u6216\u9644\u4EF6",
+                      onClick: () => setComposerMenu((open) => !open)
+                    },
+                    h(
+                      "svg",
+                      { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": true },
+                      h("path", {
+                        d: "M8 3v10M3 8h10",
+                        fill: "none",
+                        stroke: "currentColor",
+                        strokeWidth: 1.5,
+                        strokeLinecap: "round"
+                      })
+                    )
+                  )
+                ),
+                h(
+                  "div",
+                  { className: "aimrule-composer-trailing" },
+                  h(
+                    "button",
+                    {
+                      className: "aimrule-composer-send",
+                      title: "\u751F\u6210",
+                      "aria-label": "\u751F\u6210",
+                      onClick: submitComposer,
+                      disabled: busy === "generate" || !composerReady
+                    },
+                    busy === "generate" ? "\u2026" : h(
+                      "svg",
+                      { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": true },
+                      h("path", {
+                        d: "M8 12.5V3.5M4.4 7.1 8 3.5l3.6 3.6",
+                        fill: "none",
+                        stroke: "currentColor",
+                        strokeWidth: 1.7,
+                        strokeLinecap: "round",
+                        strokeLinejoin: "round"
+                      })
+                    )
+                  )
+                )
               )
             ),
             h(
@@ -4546,6 +4786,16 @@ ${data2.text}`);
                   null,
                   composerPicker === "nodes" ? "\u5F15\u7528\u6D41\u7A0B\u56FE\u8282\u70B9" : composerPicker === "chat" ? "\u5F15\u7528\u5BF9\u8BDD\u8BB0\u5F55" : "\u5F15\u7528\u5DE5\u4F5C\u533A\u6587\u4EF6/\u6587\u4EF6\u5939"
                 ),
+                composerPicker === "workspace" && workspaceDirPaths.length > 0 ? h(
+                  "button",
+                  {
+                    className: "aimrule-btn",
+                    "data-kind": "ghost",
+                    disabled: workspaceLoading,
+                    onClick: () => setAllWorkspaceExpanded(!workspaceAllOpen)
+                  },
+                  workspaceAllOpen ? "\u5168\u90E8\u6536\u8D77" : "\u5168\u90E8\u5C55\u5F00"
+                ) : null,
                 h("button", { className: "aimrule-btn", "data-kind": "ghost", onClick: () => setComposerPicker(null) }, "\u2715")
               ),
               composerPicker === "nodes" ? h(
@@ -4606,7 +4856,7 @@ ${data2.text}`);
                 )
               ) : h(
                 "div",
-                { className: "aimrule-picker-body" },
+                { className: "aimrule-picker-body aimrule-picker-body-tree" },
                 h("input", {
                   className: "aimrule-input",
                   value: workspaceFilter,
@@ -4615,9 +4865,15 @@ ${data2.text}`);
                 }),
                 workspaceLoading ? h("p", { className: "aimrule-hint" }, "\u6B63\u5728\u8BFB\u53D6\u5DE5\u4F5C\u533A\u2026") : h(
                   "div",
-                  { className: "aimrule-picker-list aimrule-file-tree" },
-                  ...workspaceTree.map((node) => renderWorkspaceNode(node, 0))
+                  {
+                    className: "aimrule-file-tree-scroll",
+                    onScroll: () => {
+                      if (workspaceMenu) setWorkspaceMenu(null);
+                    }
+                  },
+                  renderWorkspaceTree()
                 ),
+                workspaceTruncated && !workspaceLoading ? h("p", { className: "aimrule-hint aimrule-hint-warn" }, "\u6587\u4EF6\u8F83\u591A\uFF0C\u5217\u8868\u5DF2\u622A\u65AD\uFF1B\u8BF7\u7528\u641C\u7D22\u7F29\u5C0F\u8303\u56F4\u3002") : null,
                 !workspaceLoading && workspaceTree.length === 0 ? h("p", { className: "aimrule-hint" }, "\u5DE5\u4F5C\u533A\u91CC\u6CA1\u6709\u53EF\u5F15\u7528\u7684\u6587\u4EF6\u3002") : null
               ),
               h(
@@ -4644,13 +4900,41 @@ ${data2.text}`);
             ) : null
           ) : null,
           toast ? h("div", { className: "aimrule-toast", "data-tone": toast.tone }, toast.text) : null,
-          canvasMenu || nodeMenu ? h("div", {
+          canvasMenu || nodeMenu || workspaceMenu ? h("div", {
             className: "aimrule-flow-mask",
             onClick: () => {
               setCanvasMenu(null);
               setNodeMenu(null);
+              setWorkspaceMenu(null);
             }
           }) : null,
+          workspaceMenu ? h(
+            "div",
+            {
+              className: "aimrule-canvas-menu aimrule-workspace-ref-menu",
+              style: { left: workspaceMenu.x, top: workspaceMenu.y },
+              onMouseDown: (event) => event.stopPropagation(),
+              onContextMenu: (event) => event.preventDefault()
+            },
+            h("div", { className: "aimrule-canvas-menu-title" }, workspaceMenu.entry.name),
+            h(
+              "button",
+              {
+                className: "aimrule-add-item",
+                disabled: workspaceMenuState === "covered",
+                onClick: () => {
+                  if (workspaceMenuState === "covered") return;
+                  togglePathRef({
+                    path: workspaceMenu.entry.path,
+                    type: workspaceMenu.entry.type === "dir" ? "dir" : "file"
+                  });
+                  setWorkspaceMenu(null);
+                }
+              },
+              h("span", { className: "aimrule-menu-glyph" }, workspaceMenuState === "direct" ? "\u2212" : "\uFF0B"),
+              workspaceMenuState === "direct" ? `\u53D6\u6D88\u5F15\u7528${workspaceMenu.entry.type === "dir" ? "\u6587\u4EF6\u5939" : "\u6587\u4EF6"}` : workspaceMenuState === "covered" ? "\u5DF2\u5305\u542B\u5728\u5F15\u7528\u7684\u6587\u4EF6\u5939\u4E2D" : `\u6DFB\u52A0${workspaceMenu.entry.type === "dir" ? "\u6587\u4EF6\u5939" : "\u6587\u4EF6"}\u5230\u5BF9\u8BDD\u6846`
+            )
+          ) : null,
           canvasMenu ? h(
             "div",
             {
@@ -5585,6 +5869,7 @@ ${content}`).join("");
             h(AimRulePage, {
               useSessions: props.useSessions,
               useWorkspaces: props.useWorkspaces,
+              renderFactorySlot: props.renderFactorySlot,
               sessionId,
               readCurrentSession: () => sessionId,
               defaultProject: projectPath,

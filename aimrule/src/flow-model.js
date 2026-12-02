@@ -162,6 +162,13 @@ export function demoDoc() {
   })
 }
 
+const CODE_FILE_RE = /\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|swift|scala|lua|sh|bash|zsh|sql)$/i
+
+/** Whether a workspace path or upload name looks like source code. */
+export function isCodeFilePath(path) {
+  return CODE_FILE_RE.test(String(path || ''))
+}
+
 export function formatBytes(bytes) {
   const value = Number(bytes) || 0
   if (value < 1024) return `${value} B`
@@ -214,6 +221,41 @@ export function countTreeFiles(node) {
   if (!node) return 0
   if (node.type !== 'dir') return 1
   return node.children.reduce((sum, child) => sum + countTreeFiles(child), 0)
+}
+
+/** Flatten a workspace tree into the depth-first rows the native tree draws. */
+export function flattenWorkspaceTree(nodes) {
+  const flat = []
+  const walk = (list) => {
+    for (const node of Array.isArray(list) ? list : []) {
+      flat.push(node)
+      if (node.type === 'dir') walk(node.children)
+    }
+  }
+  walk(nodes)
+  return flat
+}
+
+/** Every directory path of a workspace tree, for expand-all and default expansion. */
+export function workspaceTreeDirectoryPaths(nodes) {
+  return flattenWorkspaceTree(nodes)
+    .filter((node) => node.type === 'dir')
+    .map((node) => node.path)
+}
+
+/** File totals by directory path, shown beside each folder row. */
+export function workspaceTreeFileCounts(nodes) {
+  const counts = new Map()
+  const walk = (node) => {
+    if (!node) return 0
+    if (node.type !== 'dir') return 1
+    let total = 0
+    for (const child of node.children || []) total += walk(child)
+    counts.set(node.path, total)
+    return total
+  }
+  for (const node of Array.isArray(nodes) ? nodes : []) walk(node)
+  return counts
 }
 
 export function nodeContextText(doc, ids) {

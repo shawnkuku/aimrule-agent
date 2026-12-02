@@ -52,3 +52,11 @@ export function useMemo(factory, deps) {
 export function useCallback(fn, deps) {
   return getReact().useCallback(fn, deps)
 }
+
+export function createContext(value) {
+  return getReact().createContext(value)
+}
+
+export function useContext(context) {
+  return getReact().useContext(context)
+}
