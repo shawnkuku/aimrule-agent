@@ -127,10 +127,11 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
       let truncated = false
       const related = await collectMethodSections(entry, selected.text, root, {
         maxChars: Math.max(0, maxChars - total),
-        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 8,
+        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 16,
         maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 4,
         maxPerMethod: Number(options.maxPerMethod) > 0 ? Number(options.maxPerMethod) : 8000,
         focusClass: selected.className,
+        entryLabel: `${relative(root, entry).replace(/\\/g, '/') || entry} :: ${selected.className || '?'}.${selected.name}`,
       })
       if (related.truncated) truncated = true
       for (const section of related.sections) {
@@ -190,7 +191,7 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
     if (remaining > 400) {
       const related = await collectMethodSections(entry, files[0].text, root, {
         maxChars: remaining,
-        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 12,
+        maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 20,
         maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 4,
       })
       if (related.truncated) truncated = true

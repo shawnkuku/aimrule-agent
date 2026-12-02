@@ -105,6 +105,21 @@ function remapGraph(nodes, edges, prefix) {
   return { nodes: mappedNodes, edges: mappedEdges }
 }
 
+/** A compact call tree that tells the extraction model how to nest modules. */
+export function sourceCallTree(collected) {
+  const methods = (collected.files || []).filter((file) => file.kind === 'method')
+  if (methods.length === 0) return ''
+  const entry = (collected.files || [])[0]
+  const lines = ['### 调用关系（调用层与调用方；用于决定 module 嵌套）']
+  lines.push(`- 入口：${collected.focus || '入口方法'}${entry ? `（${entry.path}）` : ''}`)
+  for (const method of [...methods].sort((a, b) => (Number(a.depth) || 0) - (Number(b.depth) || 0))) {
+    const depth = Number(method.depth) || 0
+    const indent = '  '.repeat(Math.min(6, depth))
+    lines.push(`${indent}- ${method.path}（调用层 ${depth + 1}${method.caller ? `，调用方 ${method.caller}` : ''}）`)
+  }
+  return lines.join('\n')
+}
+
 /* ------------------------------------------------------------------ store */
 
 /* ------------------------------------------------------------------ http */
@@ -1148,6 +1163,7 @@ export function apply(ctx, config = {}) {
     parameters: {
       path: { type: 'string', description: 'Source file path, relative to the session working directory.' },
       method: { type: 'string', description: 'Optional function/method name to focus on for class-based code; defaults to the first method with a branch.' },
+      depth: { type: 'integer', minimum: 1, maximum: 8, description: 'How many called-method levels to include (default 4). Higher values reach deeper nested modules but use more input tokens.' },
       mode: { type: 'string', enum: ['replace', 'merge'], description: 'replace the canvas (default) or merge into it.' },
       flow: { type: 'string', description: 'Flowchart id inside the workspace; omit to use the most recently updated flowchart.' },
     },
@@ -1161,14 +1177,15 @@ export function apply(ctx, config = {}) {
           edges: { type: 'integer' },
           attempts: { type: 'integer' },
           project: { type: 'string' },
+          methods: { type: 'integer' },
           notes: { type: 'array', items: { type: 'string' } },
         },
-        required: ['ok', 'nodes', 'edges', 'attempts', 'project', 'notes'],
+        required: ['ok', 'nodes', 'edges', 'attempts', 'project', 'methods', 'notes'],
       },
       render: (_args, value) => [
         {
           type: 'text',
-          text: `Recovered ${value.nodes} nodes and ${value.edges} edges from source into “${value.project}” (${value.attempts} model attempt(s)).${
+          text: `Recovered ${value.nodes} nodes and ${value.edges} edges from ${value.methods} method excerpts into “${value.project}” (${value.attempts} model attempt(s)).${
             value.notes.length > 0 ? `\nOpen points:\n- ${value.notes.join('\n- ')}` : ''
           }`,
         },
@@ -1180,13 +1197,19 @@ export function apply(ctx, config = {}) {
       const baseDir =
         exec && exec.agent && directory && typeof directory.get === 'function' ? directory.get(exec.agent.session) : defaultDir
       const full = resolve(baseDir, args.path)
-      const collected = await collectCodeSources(full, baseDir, { method: args.method })
+      const collected = await collectCodeSources(full, baseDir, { method: args.method, maxDepth: args.depth })
+      const tree = sourceCallTree(collected)
       const text = collected.files
-        .map((file) => `${file.kind === 'method' ? '### 方法' : '### 文件'}：${file.path}\n${file.text}`)
+        .map((file) => {
+          if (file.kind !== 'method') return `### 文件：${file.path}\n${file.text}`
+          const meta = `调用层：${(Number(file.depth) || 0) + 1}${file.caller ? `；调用方：${file.caller}` : ''}`
+          return `### 方法：${file.path}\n${meta}\n${file.text}`
+        })
         .join('\n\n')
-      if (text.trim().length < 20) throw new Error('源码内容过短，无法提炼')
+      const fullText = tree ? `${tree}\n\n${text}` : text
+      if (fullText.trim().length < 20) throw new Error('源码内容过短，无法提炼')
       const result = await api.generate({
-        text,
+        text: fullText,
         instruction:
           '这是现有源代码（含相对导入的文件）。请逆向还原其中的业务判断、计算与查表逻辑；忽略日志、空值防御、框架样板等纯技术细节，保留业务分支与阈值。按函数/方法建 module，把函数内部逻辑放进 module 内，不要平铺到最外层。',
         mode: args.mode || 'replace',
@@ -1196,7 +1219,8 @@ export function apply(ctx, config = {}) {
         codeFiles: collected.files.map((file) => ({ path: file.file || file.path, text: file.text, startLine: file.startLine || 1 })),
       })
       const notes = Array.isArray(result.notes) ? [...result.notes] : []
-      if (collected.focus) notes.unshift(`已聚焦方法 ${collected.focus}，并展开最多 4 层调用。`)
+      const methodCount = collected.files.filter((file) => file.kind === 'method').length
+      if (collected.focus) notes.unshift(`已聚焦方法 ${collected.focus}，展开 ${methodCount} 个方法、最多 ${Number(args.depth) > 0 ? Number(args.depth) : 4} 层调用。`)
       if (collected.truncated) {
         notes.push(`源码较多，仅包含 ${collected.files.length} 个文件 / ${collected.chars} 字；未包含的调用规则可能缺失。`)
       }
@@ -1206,6 +1230,7 @@ export function apply(ctx, config = {}) {
         edges: result.state.edges.length,
         attempts: result.attempts,
         project: result.state.project.name,
+        methods: collected.files.filter((file) => file.kind === 'method').length,
         notes,
       }
     },

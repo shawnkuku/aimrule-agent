@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
-import { apply, findCycle, graphIssues } from '../index.js'
+import { apply, findCycle, graphIssues, sourceCallTree } from '../index.js'
 import { normalizeState } from '../host/state.js'
 import { breakModuleCycles } from '../host/module-graph.js'
 import { CODE_EXTRACT_SYSTEM } from '../host/llm.js'
@@ -54,6 +54,19 @@ assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('最多 5 层'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('A→B→A'))
 console.log('PASS code prompt allows nested modules and forbids mutual module cycles')
+
+const callTreeText = sourceCallTree({
+  focus: 'Run',
+  files: [
+    { path: 'A.cs', text: '' },
+    { kind: 'method', path: 'B.cs :: B.Inner', depth: 0, caller: 'A.cs :: A.Run', text: '' },
+    { kind: 'method', path: 'C.cs :: C.Deeper', depth: 1, caller: 'B.cs :: B.Inner', text: '' },
+  ],
+})
+assert.ok(callTreeText.includes('入口：Run'))
+assert.ok(callTreeText.includes('调用层 1') && callTreeText.includes('调用方 A.cs :: A.Run'))
+assert.ok(callTreeText.includes('调用层 2') && callTreeText.includes('调用方 B.cs :: B.Inner'))
+console.log('PASS call tree carries depth and caller for nested module extraction')
 
 const nestedState = normalizeState({
   nodes: [

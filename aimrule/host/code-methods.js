@@ -314,7 +314,7 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
   const used = new Set()
   let chars = 0
   let truncated = false
-  const primary = calledMethods(entryText).map((call) => ({ ...call, depth: 0, ownerClass: options.focusClass || '' }))
+  const primary = calledMethods(entryText).map((call) => ({ ...call, depth: 0, ownerClass: options.focusClass || '', caller: options.entryLabel || '' }))
   const secondary = []
   let primaryTaken = 0
   while (sections.length < maxMethods && chars < maxChars) {
@@ -343,16 +343,19 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
     const text = method.text.length > room ? method.text.slice(0, room) : method.text
     if (text.length < method.text.length) truncated = true
     const relativeFile = relative(root, method.file).replace(/\\/g, '/')
+    const sectionPath = `${relativeFile} :: ${method.className || '?'}.${method.name}`
     sections.push({
       kind: 'method',
-      path: `${relativeFile} :: ${method.className || '?'}.${method.name}`,
+      path: sectionPath,
       file: relativeFile,
       startLine: lineAt(method.fullText, method.start),
+      depth: call.depth,
+      caller: call.caller || '',
       text,
     })
     chars += text.length
     if (call.depth < maxDepth) {
-      for (const next of calledMethods(method.text)) secondary.push({ ...next, depth: call.depth + 1, ownerClass: method.className })
+      for (const next of calledMethods(method.text)) secondary.push({ ...next, depth: call.depth + 1, ownerClass: method.className, caller: sectionPath })
     }
   }
   if (primary.length > 0 || secondary.length > 0) truncated = true
