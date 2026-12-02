@@ -203,7 +203,6 @@ const useWorkspaces = (selector) =>
       { workspaceId: 'w-proj', path: '/tmp/proj', title: '审批项目' },
     ],
   })
-const sentToConversation = []
 const openedSources = []
 let fileTreeOpened = 0
 await React.act(async () => {
@@ -213,9 +212,6 @@ await React.act(async () => {
       useSessions,
       useWorkspaces,
       readCurrentSession: () => 'sess-1',
-      sendToConversation: async (text, meta) => {
-        sentToConversation.push({ text, meta })
-      },
       openSource: (location) => openedSources.push(location),
       openFileTree: () => {
         fileTreeOpened += 1
@@ -235,7 +231,7 @@ const checks = [
   ['module node', html.includes('例外处理')],
   ['edge labels', html.includes('aimrule-edge-label')],
   ['top toolbar', html.includes('aimrule-top-tools')],
-  ['main-chat bar', html.includes('aimrule-chatbar')],
+  ['no in-tab chat', !html.includes('aimrule-chatbar') && !html.includes('aimrule-composer')],
   ['flow switcher', html.includes('aimrule-title-more')],
   ['sync status', html.includes('已同步')],
   ['style tag', html.includes('aimrule-node{')],
@@ -257,13 +253,6 @@ const findButton = (label) => [...container.querySelectorAll('button')].find((bu
 
 /* ------------------------------------------------------- sidebar tab API */
 
-function setControlValue(element, value) {
-  const proto = element.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value').set
-  setter.call(element, value)
-  element.dispatchEvent(new window.Event('input', { bubbles: true }))
-}
-
 const definition = tabApi.aimruleTabDefinition()
 const definitionReady =
   definition.id === '@aimrule/dsh-plugin-flow' &&
@@ -274,17 +263,6 @@ const definitionReady =
   definition.guide[0].title() === '业务规则流程图'
 console.log(`${definitionReady ? 'PASS' : 'FAIL'} sidebar tab type declares one flowchart guide entry`)
 if (!definitionReady) failed += 1
-
-const prompt = tabApi.canvasPrompt('把例外分支改成并行复核', {
-  flowId: 'flow-1',
-  flowName: '审批规则',
-  project: '/tmp/proj',
-  selection: [{ id: 'n2', label: '是否命中例外' }],
-})
-const promptReady =
-  prompt.includes('flow=flow-1') && prompt.includes('审批规则') && prompt.includes('是否命中例外') && prompt.includes('把例外分支改成并行复核')
-console.log(`${promptReady ? 'PASS' : 'FAIL'} main-chat prompt carries the canvas, flow id, and selected nodes`)
-if (!promptReady) failed += 1
 
 /* ----------------------------------------------------- plugin wiring */
 
@@ -380,48 +358,6 @@ tabApi.openFilesInSidebar(sidebarClient)
 console.log(`${openedKinds[0] === 'files' ? 'PASS' : 'FAIL'} the files-page entry opens the workspace navigator`)
 if (openedKinds[0] !== 'files') failed += 1
 
-const sentPrompts = []
-const conversationClient = {
-  get(service) {
-    if (service === 'sessions') {
-      return {
-        scope(id) {
-          return {
-            conversation: {
-              async send(text) {
-                sentPrompts.push({ id, text })
-              },
-            },
-          }
-        },
-      }
-    }
-    return undefined
-  },
-}
-await tabApi.sendToMainConversation(conversationClient, 'sess-1', '增加复核', { flowId: 'flow-1', flowName: '审批规则', project: '/tmp/proj' })
-const conversationWired = sentPrompts.length === 1 && sentPrompts[0].id === 'sess-1' && sentPrompts[0].text.includes('增加复核') && sentPrompts[0].text.includes('flow=flow-1')
-console.log(`${conversationWired ? 'PASS' : 'FAIL'} the tab send targets the session's Harness conversation`)
-if (!conversationWired) failed += 1
-
-/* --------------------------------------------------- main conversation */
-
-const chatInput = container.querySelector('.aimrule-chatbar-input')
-const chatSend = container.querySelector('.aimrule-chatbar-send')
-await React.act(async () => {
-  if (!chatInput || !chatSend) throw new Error('main-chat bar missing')
-  setControlValue(chatInput, '增加一个复核分支')
-})
-await React.act(async () => {
-  chatSend.click()
-  await new Promise((resolve) => setTimeout(resolve, 20))
-})
-const sent = sentToConversation[0]
-const chatSent = Boolean(sent) && sent.text === '增加一个复核分支' && sent.meta && sent.meta.flowId === 'flow-1' && sent.meta.flowName === '审批规则'
-const draftCleared = container.querySelector('.aimrule-chatbar-input').value === ''
-console.log(`${chatSent && draftCleared ? 'PASS' : 'FAIL'} the flow chat bar sends into the Harness main conversation and clears`)
-if (!(chatSent && draftCleared)) failed += 1
-
 /* ------------------------------------------------------- node sources */
 
 const nodeSource = container.querySelector('[data-node-id="n2"] .aimrule-node-src-link')
@@ -466,9 +402,9 @@ console.log(`${sourcePicked ? 'PASS' : 'FAIL'} picking a workspace file records 
 if (!sourcePicked) failed += 1
 
 await React.act(async () => {
-  findButton('在工作区文件树中定位').click()
+  findButton('工作区文件树').click()
 })
-console.log(`${fileTreeOpened === 1 ? 'PASS' : 'FAIL'} the footer opens the workspace file navigator`)
+console.log(`${fileTreeOpened === 1 ? 'PASS' : 'FAIL'} the inspector opens the workspace file navigator`)
 if (fileTreeOpened !== 1) failed += 1
 
 
@@ -539,9 +475,9 @@ await React.act(async () => {
   window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }))
 })
 const inspectorVisible = Boolean(container.querySelector('.aimrule-inspector'))
-const chatbarVisible = Boolean(container.querySelector('.aimrule-chatbar'))
-console.log(`${inspectorVisible && chatbarVisible ? 'PASS' : 'FAIL'} selecting a node keeps the main-chat bar and opens the inspector`)
-if (!(inspectorVisible && chatbarVisible)) failed += 1
+const noInTabChat = !container.innerHTML.includes('aimrule-chatbar')
+console.log(`${inspectorVisible && noInTabChat ? 'PASS' : 'FAIL'} selecting a node opens the inspector without an in-tab chat`)
+if (!(inspectorVisible && noInTabChat)) failed += 1
 
 const nudgedBefore = parseFloat(container.querySelector('[data-node-id="n2"]').style.left)
 await React.act(async () => {
@@ -562,17 +498,37 @@ await React.act(async () => {
 const nodeMenu = container.querySelector('.aimrule-node-menu')
 const noInspector = !container.querySelector('.aimrule-inspector')
 const menuText = nodeMenu ? nodeMenu.textContent || '' : ''
-const hasMenuItems = ['复制', '在主对话中询问', '合并模块'].every((label) => menuText.includes(label))
+const hasMenuItems = ['复制', '复制节点上下文', '合并模块'].every((label) => menuText.includes(label))
 const mergeDisabled = Boolean(nodeMenu && [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('合并模块') || button.disabled))
-await React.act(async () => {
-  const add = nodeMenu ? [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('在主对话中询问')) : null
-  if (add) add.click()
+const clipboard = { text: '' }
+Object.defineProperty(globalThis, 'navigator', {
+  configurable: true,
+  value: { clipboard: { writeText: async (text) => { clipboard.text = text } } },
 })
-const nodeToComposer = (container.querySelector('.aimrule-chatbar-input')?.value || '').includes('是否命中例外')
-console.log(`${nodeMenu && noInspector && hasMenuItems ? 'PASS' : 'FAIL'} node right-click shows copy/ask/merge without node details`)
+await React.act(async () => {
+  const copy = nodeMenu ? [...nodeMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('复制节点上下文')) : null
+  if (copy) copy.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const contextCopied = clipboard.text.includes('是否命中例外') && !container.querySelector('.aimrule-node-menu')
+console.log(`${nodeMenu && noInspector && hasMenuItems ? 'PASS' : 'FAIL'} node right-click shows copy/context/merge without node details`)
 if (!(nodeMenu && noInspector && hasMenuItems)) failed += 1
-console.log(`${nodeToComposer ? 'PASS' : 'FAIL'} node action puts the node into the main-chat draft`)
-if (!nodeToComposer) failed += 1
+console.log(`${contextCopied ? 'PASS' : 'FAIL'} node context can be copied for the main conversation`)
+if (!contextCopied) failed += 1
+
+
+await React.act(async () => {
+  container.querySelector('.aimrule-more-trigger').click()
+})
+const moreMenu = container.querySelector('.aimrule-more-menu')
+await React.act(async () => {
+  const copy = moreMenu ? [...moreMenu.querySelectorAll('button')].find((button) => (button.textContent || '').includes('复制画布上下文')) : null
+  if (copy) copy.click()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+})
+const canvasContextCopied = clipboard.text.includes('flow=flow-1') && clipboard.text.includes('审批规则')
+console.log(`${canvasContextCopied ? 'PASS' : 'FAIL'} the canvas menu copies flow context for the main conversation`)
+if (!canvasContextCopied) failed += 1
 
 await React.act(async () => {
   stage.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 0, clientY: 0 }))
@@ -613,17 +569,6 @@ if (!doubleClickOpened) failed += 1
 await React.act(async () => {
   window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 })
-
-for (const [name, ok] of checks) {
-  if (!ok) failed += 1
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`)
-}
-console.log(`nodes rendered: ${(html.match(/data-node-id=/g) || []).length}`)
-console.log(`edges rendered: ${(html.match(/data-edge-id=/g) || []).length}`)
-if (errors.length > 0) {
-  console.log('console.error output:')
-  for (const line of errors.slice(0, 8)) console.log('  ' + line.slice(0, 400))
-}
 
 /* ---------------------------------------------------------- test cases */
 

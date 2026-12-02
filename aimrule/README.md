@@ -16,7 +16,7 @@ AimRule 是 DeepSeek Harness 插件：在右侧栏把政策条文、对话记录
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-2f6feb)](https://github.com/shawnkuku/aimrule-agent)
 
 > AimRule now opens as a **业务规则流程图** card in the right Sidebar guide and renders in a
-> Sidebar tab; the request bar at the bottom sends into the Harness main conversation.
+> canvas-only Sidebar tab; all requests are typed in the Harness main conversation.
 > Earlier composer-launcher screenshots under `docs/` are kept for history only.
 
 ---
@@ -43,7 +43,7 @@ require a second model key.
 | --- | --- |
 | `dsh.bundle.patch` | registers the host half under `/aimrule/api` |
 | `sidebarRightTabs` + `sidebar.right.pane.tab` | adds a **业务规则流程图** card to the right Sidebar guide and its canvas tab |
-| Harness conversation | the tab's request bar queues prompts into the main chat; the Agent drives the canvas with tools |
+| Harness conversation | the tab is canvas-only; every request is typed in the main chat and the Agent drives the canvas |
 | session workspace | reads/writes `<workspace>/.aimrule/flows/<id>.md` |
 | `dsh-resource://file` | opens a node's source file at its recorded line |
 | default model (`llm`) | extraction, local edits, AI tests, module detection |
@@ -60,9 +60,11 @@ right Sidebar guide ──► 流程图 tab ──── host /aimrule/api ─�
 
 The tab is **bound to the current session's workspace**; the workspace is a
 locked label, not a selector. The **切换** menu changes canvases inside that
-workspace, and the clock button opens canvas history. The tab has **no private
-chat model**: its request bar sends into the Harness main conversation, and the
-Agent reads or updates this canvas through the `aimrule_*` tools.
+workspace, and the clock button opens canvas history. The tab is **canvas-only**
+— it has no private chat input. Describe changes in the Harness main
+conversation; the **⋯** menu copies a canvas context block (name, flow id,
+workspace, selection) that can be pasted there, and the Agent reads or updates
+this canvas through the `aimrule_*` tools.
 
 ### Install
 
@@ -83,11 +85,11 @@ legacy Office import.
    **更多工具** menu if the guide is crowded. A tab opens beside the conversation.
 2. **Pick a canvas** — the workspace is fixed to the current session. Use
    **切换** to choose/create a canvas, or the clock button for **画布历史**.
-3. **Describe in the main chat** — type in the tab's bottom bar (it queues the
-   prompt into the Harness main conversation, with the canvas name, flow id, and
-   selected nodes attached) or type directly in the conversation. Ask for a new
-   flow, a branch change, or a code-driven extraction; the Agent uses
-   `aimrule_generate`, `aimrule_parse_code`, or `aimrule_canvas`.
+3. **Describe in the main chat** — type in the Harness conversation, optionally
+   after copying the canvas context from the tab's **⋯** menu (name, flow id,
+   workspace, selection). Ask for a new flow, a branch change, or a code-driven
+   extraction; the Agent uses `aimrule_generate`, `aimrule_parse_code`, or
+   `aimrule_canvas`.
 4. **Refine** — drag nodes, connect handles, double-click a module to enter it;
    the right inspector edits the selected node. On a narrow tab the inspector
    becomes a drawer over the canvas.
@@ -200,8 +202,8 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 | Harness 能力 | AimRule 的用法 |
 | --- | --- |
 | `dsh.bundle.patch` | 注册宿主半区，API 在 `/aimrule/api` |
-| `sidebarRightTabs` + `sidebar.right.pane.tab` | 在右侧栏引导页加 **流程图** 卡片，并注册画布页签 |
-| Harness 主对话 | 页签底部输入把请求发到主对话，由 Agent 调工具读写画布 |
+| `sidebarRightTabs` + `sidebar.right.pane.tab` | 在右侧栏引导页加 **业务规则流程图** 卡片，并注册画布页签 |
+| Harness 主对话 | 页签只做画布；所有请求都在主对话里发起，由 Agent 调工具读写画布 |
 | 会话工作区 | 读写 `<workspace>/.aimrule/flows/<id>.md` |
 | `dsh-resource://file` | 在记录的行号处打开节点的来源文件 |
 | 默认模型 `llm` | 条文提炼、局部改造、AI 用例、模块检测 |
@@ -217,8 +219,9 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 ```
 
 页签**绑定当前会话的工作区**，工作区是锁定标签，不是下拉选择器；**切换** 换的是
-同一工作区里的画布，时钟按钮打开**画布历史**。页签**没有自己的聊天模型**：底部输入
-把请求发到 Harness 主对话，由 Agent 通过 `aimrule_*` 工具读写这张画布。
+同一工作区里的画布，时钟按钮打开**画布历史**。页签**只有画布，没有聊天输入框**：所有
+请求都在 Harness 主对话里发起；**⋯** 菜单可复制画布上下文（名称、flow id、工作区、
+选中节点）粘贴过去，Agent 通过 `aimrule_*` 工具读写这张画布。
 
 ### 安装
 
@@ -238,9 +241,9 @@ PDF / 旧版 Office 时需要。
    进入。页签会开在对话右侧。
 2. **选画布**：工作区已锁定为当前会话；用 **切换** 选/建画布，或点时钟按钮打开
    **画布历史**。
-3. **在主对话里描述**：在页签底部输入框输入要求（会把画布名、flow id 和选中节点
-   一并带进请求），也可以直接在左侧主对话输入。Agent 会用 `aimrule_generate`、
-   `aimrule_parse_code`、`aimrule_canvas` 等工具更新这张画布。
+3. **在主对话里描述**：直接在 Harness 主对话输入；也可以先从页签 **⋯** 菜单复制
+   画布上下文（名称、flow id、工作区、选中节点）再粘贴。Agent 会用
+   `aimrule_generate`、`aimrule_parse_code`、`aimrule_canvas` 等工具更新画布。
 4. **调整**：拖节点、拉连线、双击模块进入；右侧检查器编辑选中节点。页签较窄时，
    检查器会变成覆盖在画布右侧的抽屉。
 5. **溯源**：引用了源码的节点会显示 `§ 文件:行`。点它会在记录的行号打开工作区文件，

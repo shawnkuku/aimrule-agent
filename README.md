@@ -44,7 +44,7 @@ require a second model key.
 | --- | --- |
 | `dsh.bundle.patch` | registers the host half under `/aimrule/api` |
 | `sidebarRightTabs` + `sidebar.right.pane.tab` | adds the **流程图** guide card and its canvas tab |
-| Harness main conversation | the tab's request bar queues prompts into the main chat; the Agent drives the canvas |
+| Harness main conversation | the tab is canvas-only; every request is typed in the main chat and the Agent drives the canvas |
 | session workspace | reads/writes `<workspace>/.aimrule/flows/<id>.md` |
 | `dsh-resource://file` | opens a node's source file at its recorded line |
 | default model | extraction, local edits, AI tests, module detection |
@@ -61,9 +61,10 @@ right Sidebar guide ──► 流程图 tab ──── host /aimrule/api ─�
 
 The tab is **bound to the current session's workspace**; the workspace is a
 locked label, not a selector. **切换** changes canvases in that workspace, and the
-clock button opens **canvas history**. The tab has **no private chat model**: its
-bottom request bar sends into the Harness main conversation, and the Agent reads
-or updates the canvas through tools.
+clock button opens **canvas history**. The tab is **canvas-only** — it has no
+private chat input. Describe changes in the Harness main conversation; the
+**⋯** menu copies a canvas context block (name, flow id, workspace, selection)
+that can be pasted there, and the Agent reads or updates the canvas with tools.
 
 ### Install
 
@@ -80,8 +81,9 @@ page after installation; no configuration is required.
 1. Open the right Sidebar guide and pick **业务规则流程图** (or use **更多工具**).
 2. The workspace is fixed to the current session. Use **切换** to choose/create a
    canvas, or the clock button for **画布历史**.
-3. Type in the tab's request bar (or in the main conversation). The prompt carries
-   the canvas name, flow id, and selected nodes; the Agent uses `aimrule_*` tools.
+3. Describe changes in the Harness main conversation. Optionally copy the canvas
+   context from the tab's **⋯** menu (name, flow id, workspace, selection) and
+   paste it there; the Agent uses `aimrule_*` tools.
 4. Refine the canvas; click a node's `§ file:line` to open the source and show
    it in the workspace navigator; run **测试** (Tests); open **导出** (Export).
 
@@ -149,7 +151,7 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 | --- | --- |
 | `dsh.bundle.patch` | 注册宿主半区，API 在 `/aimrule/api` |
 | `sidebarRightTabs` + `sidebar.right.pane.tab` | 在右侧栏引导页加 **流程图** 卡片和画布页签 |
-| Harness 主对话 | 页签底部输入把请求发到主对话，由 Agent 读写画布 |
+| Harness 主对话 | 页签只做画布；所有请求都在主对话里发起，由 Agent 读写画布 |
 | 会话工作区 | 读写 `<workspace>/.aimrule/flows/<id>.md` |
 | `dsh-resource://file` | 在记录的行号打开节点来源文件 |
 | 默认模型 | 条文提炼、局部改造、AI 用例、模块检测 |
@@ -165,8 +167,9 @@ AimRule 是标准的 DSH 插件 bundle，不启动第二个服务，也不需要
 ```
 
 页签**绑定当前会话的工作区**，工作区是锁定标签，不是下拉选择器；**切换** 换的是
-同一工作区里的画布，时钟按钮打开**画布历史**。页签**没有自己的聊天模型**：底部输入
-把请求发到 Harness 主对话，由 Agent 通过 `aimrule_*` 工具读写画布。
+同一工作区里的画布，时钟按钮打开**画布历史**。页签**只有画布，没有聊天输入框**：所有
+请求都在 Harness 主对话里发起；**⋯** 菜单可复制画布上下文（名称、flow id、工作区、
+选中节点）粘贴过去，Agent 通过 `aimrule_*` 工具读写画布。
 
 ### 安装
 
@@ -181,8 +184,8 @@ npm install @aimrule/dsh-plugin-flow
 
 1. 打开右侧栏引导页，选 **业务规则流程图**（卡片较多时从 **更多工具** 进入）。
 2. 工作区已锁定为当前会话；用 **切换** 选/建画布，或点时钟按钮打开**画布历史**。
-3. 在页签底部输入框（或左侧主对话）描述要求；请求会带上画布名、flow id 和选中
-   节点，Agent 用 `aimrule_*` 工具读写画布。
+3. 在 Harness 主对话里描述要求；可以从页签 **⋯** 菜单复制画布上下文（名称、flow
+   id、工作区、选中节点）再粘贴过去，Agent 会用 `aimrule_*` 工具读写画布。
 4. 调整画布；点节点的 `§ 文件:行` 打开源码；点 **测试** 跑用例，点 **导出** 拿
    工程产物。
 

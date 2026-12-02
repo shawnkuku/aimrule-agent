@@ -1,7 +1,7 @@
 import { h, useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, baseName, sourceLocationOf, workspaceFileAddress } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, TYPE_ORDER, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, workspaceFileAddress } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, ProjectPicker } from './components.jsx'
 
@@ -262,8 +262,6 @@ export default function AimRulePage(props) {
   const [nodeMenu, setNodeMenu] = useState(null)
   const [canvasTool, setCanvasTool] = useState('select')
   const [exportTab, setExportTab] = useState('flow.md')
-  const [chatDraft, setChatDraft] = useState('')
-  const [chatSending, setChatSending] = useState(false)
   const [sourcePicker, setSourcePicker] = useState(false)
   const [sourceTargetId, setSourceTargetId] = useState('')
   const [workspaceEntries, setWorkspaceEntries] = useState([])
@@ -288,7 +286,6 @@ export default function AimRulePage(props) {
   const savedDocRef = useRef(null)
   const loadedForRef = useRef(null)
   const flowsRef = useRef([])
-  const chatInputRef = useRef(null)
   const nodeClipboardRef = useRef(null)
   const moduleWrapRef = useRef(null)
   const moduleDragRef = useRef(false)
@@ -666,7 +663,7 @@ export default function AimRulePage(props) {
         target &&
         typeof target.closest === 'function' &&
         target.closest(
-          '.aimrule-chatbar, .aimrule-source-modal, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast',
+          '.aimrule-source-modal, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast',
         )
       ) {
         return
@@ -996,7 +993,7 @@ export default function AimRulePage(props) {
       if (
         event.target.closest &&
         event.target.closest(
-          '.aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes, [data-node-id], [data-edge-id]',
+          '.aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes, [data-node-id], [data-edge-id]',
         )
       ) {
         return
@@ -1021,7 +1018,7 @@ export default function AimRulePage(props) {
       if (
         event.target.closest &&
         event.target.closest(
-          '.aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes',
+          '.aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes',
         )
       ) {
         return
@@ -1113,7 +1110,7 @@ export default function AimRulePage(props) {
       if (
         event.target.closest &&
         event.target.closest(
-          '.aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes',
+          '.aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes',
         )
       ) {
         return
@@ -1267,56 +1264,47 @@ export default function AimRulePage(props) {
     }
   }, [notify, props])
 
-  const sendChat = useCallback(async () => {
-    const text = chatDraft.trim()
-    if (!text || chatSending) return
-    if (typeof props.sendToConversation !== 'function') {
-      notify('主对话接口不可用，请直接在左侧聊天框输入', 'error')
-      return
-    }
-    const current = docRef.current
-    const selected = current
-      ? current.nodes
-          .filter((node) => selectionRef.current.includes(node.id))
-          .map((node) => ({ id: node.id, type: node.type, label: (node.data && node.data.label) || node.id }))
-      : []
-    setChatSending(true)
-    setError('')
-    try {
-      await props.sendToConversation(text, {
-        flowId,
-        project,
-        flowName: current && current.project ? current.project.name : '',
-        selection: selected,
-      })
-      setChatDraft('')
-      notify('已发送到 Harness 主对话')
-    } catch (caught) {
-      setError(caught.message || '发送到主对话失败')
-    } finally {
-      setChatSending(false)
-    }
-  }, [chatDraft, chatSending, flowId, notify, project, props])
 
-  const askAboutNodes = useCallback((ids) => {
+  const copyCanvasContext = useCallback(async () => {
     const current = docRef.current
-    const nodes = (Array.isArray(ids) ? ids : [])
-      .map((id) => (current ? current.nodes.find((node) => node.id === id) : null))
-      .filter(Boolean)
-    if (nodes.length === 0) return
-    const mentions = nodes.map((node) => `@${(node.data && node.data.label) || node.id}`).join(' ')
-    setChatDraft((existing) => (existing.trim() ? `${existing.trim()} ${mentions}` : `请解释并完善这些节点：${mentions}`))
-    setSelection(nodes.map((node) => node.id))
-    setSelectedEdge(null)
-    setNodeMenu(null)
-    setCanvasMenu(null)
-    setTimeout(() => {
-      if (chatInputRef.current) chatInputRef.current.focus()
-    }, 30)
-  }, [])
+    if (!current) return
+    const selected = current.nodes.filter((node) => selectionRef.current.includes(node.id))
+    const parts = [
+      `【AimRule 画布】${current.project.name || '未命名流程图'}${flowId ? `（flow=${flowId}）` : ''}${project ? `，工作区 ${project}` : ''}`,
+      `规模：${current.nodes.length} 节点、${current.edges.length} 连线、${current.nodes.filter((node) => node.type === 'module').length} 模块。`,
+      selected.length > 0 ? `当前选中节点：${selected.map((node) => `${node.id}（${(node.data && node.data.label) || node.id}）`).join('、')}` : '',
+      `请使用 aimrule_* 工具读取或更新这张画布${flowId ? `，调用时把 flow 设为 ${flowId}` : ''}。`,
+    ].filter(Boolean)
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('剪贴板不可用')
+      await navigator.clipboard.writeText(parts.join('\n'))
+      notify('已复制画布上下文，可粘贴到主对话')
+    } catch (caught) {
+      notify(caught.message || '复制画布上下文失败', 'error')
+    }
+    setMoreMenu(false)
+  }, [flowId, notify, project])
+
+  const copyNodeContext = useCallback(
+    async (ids) => {
+      const current = docRef.current
+      if (!current) return
+      const text = nodeContextText(current, Array.isArray(ids) ? ids : [])
+      if (!text) return
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') throw new Error('剪贴板不可用')
+        await navigator.clipboard.writeText(text)
+        notify('已复制节点上下文，可粘贴到主对话')
+      } catch (caught) {
+        notify(caught.message || '复制节点上下文失败', 'error')
+      }
+      setNodeMenu(null)
+      setCanvasMenu(null)
+    },
+    [notify],
+  )
 
   useEffect(() => {
-    setChatDraft('')
     setSourcePicker(false)
     setSourceTargetId('')
     setWorkspaceEntries([])
@@ -1328,7 +1316,6 @@ export default function AimRulePage(props) {
     const next = props && typeof props.sessionId === 'string' ? props.sessionId : ''
     if (!next || next === sessionId) return
     setSessionId(next)
-    setChatDraft('')
     setSourcePicker(false)
     setSourceTargetId('')
     setWorkspaceEntries([])
@@ -2579,7 +2566,7 @@ export default function AimRulePage(props) {
                       },
                       '完整模块库',
                     ),
-                    h('span', { className: 'aimrule-chatbar-hint', style: { marginLeft: 'auto' } }, `${modules.length} 个模块`),
+                    h('span', { className: 'aimrule-hint', style: { marginLeft: 'auto' } }, `${modules.length} 个模块`),
                   ),
                 )
               : null,
@@ -2699,6 +2686,11 @@ export default function AimRulePage(props) {
             ? h(
                 'div',
                 { className: 'aimrule-flow-menu aimrule-more-menu' },
+                h(
+                  'button',
+                  { className: 'aimrule-flow-option', onClick: copyCanvasContext },
+                  '复制画布上下文',
+                ),
                 h(
                   'button',
                   { className: 'aimrule-flow-option', onClick: () => { setMoreMenu(false); openModules() } },
@@ -2866,18 +2858,6 @@ export default function AimRulePage(props) {
                     },
                     '载入示例',
                   ),
-              focusId
-                ? null
-                : h(
-                    'button',
-                    {
-                      className: 'aimrule-hero-link',
-                      onClick: () => {
-                        if (chatInputRef.current) chatInputRef.current.focus()
-                      },
-                    },
-                    '在主对话中描述 →',
-                  ),
             )
           : null,
         marquee ? h('div', { className: 'aimrule-marquee', style: { left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h } }) : null,
@@ -2978,10 +2958,10 @@ export default function AimRulePage(props) {
                 'button',
                 {
                   className: 'aimrule-add-item',
-                  onClick: () => askAboutNodes(nodeMenu.ids),
+                  onClick: () => copyNodeContext(nodeMenu.ids),
                 },
                 h('span', { className: 'aimrule-menu-glyph' }, '◌'),
-                '在主对话中询问',
+                '复制节点上下文',
               ),
               h(
                 'button',
@@ -3272,7 +3252,7 @@ export default function AimRulePage(props) {
                         'div',
                         { key: 'batch', className: 'aimrule-panel-section' },
                         h('h3', null, '批量操作'),
-                        h('p', { className: 'aimrule-hint' }, '右键任一选中节点，可复制、在主对话中询问或合并模块。'),
+                        h('p', { className: 'aimrule-hint' }, '右键任一选中节点，可复制节点、复制上下文或合并模块。'),
                       ),
                     ],
             ),
@@ -3302,53 +3282,6 @@ export default function AimRulePage(props) {
             ),
           )
         : null,
-    ),
-    h(
-      'div',
-      { className: 'aimrule-chatbar', 'data-mode': props.mode || 'page' },
-      h(
-        'div',
-        { className: 'aimrule-chatbar-head' },
-        h('span', { className: 'aimrule-chatbar-title' }, '主对话'),
-        h('span', { className: 'aimrule-chatbar-hint' }, '消息发送到左侧 Harness 对话，由 Agent 调用 AimRule 工具读写这张画布'),
-        selection.length > 0 ? h('span', { className: 'aimrule-chatbar-selection' }, `已选 ${selection.length} 个节点`) : null,
-      ),
-      h(
-        'div',
-        { className: 'aimrule-chatbar-row' },
-        h('textarea', {
-          ref: chatInputRef,
-          className: 'aimrule-chatbar-input',
-          rows: 1,
-          value: chatDraft,
-          placeholder: '在主对话中描述要新增或修改的规则…（Enter 发送，Shift+Enter 换行）',
-          onChange: (event) => setChatDraft(event.target.value),
-          onKeyDown: (event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault()
-              sendChat()
-            }
-          },
-        }),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'aimrule-chatbar-send',
-            disabled: chatSending || chatDraft.trim().length === 0,
-            onClick: sendChat,
-            title: '发送到 Harness 主对话',
-          },
-          chatSending ? '…' : '发送',
-        ),
-      ),
-      h(
-        'div',
-        { className: 'aimrule-chatbar-foot' },
-        h('button', { type: 'button', className: 'aimrule-link', onClick: openWorkspaceTree }, '在工作区文件树中定位'),
-        h('span', { className: 'aimrule-spacer' }),
-        h('span', { className: 'aimrule-chatbar-hint' }, selection.length > 0 ? '选中的节点会随请求一起说明' : '点选节点，可把它的上下文带进请求'),
-      ),
     ),
     sourcePicker
       ? h(
@@ -4059,54 +3992,6 @@ export function openFilesInSidebar(client) {
   sidebar.openTab('files')
 }
 
-/** The prompt prefix that binds one request to the canvas the reader is looking at. */
-export function canvasPrompt(text, meta) {
-  const data = meta || {}
-  const name = data.flowName || '当前画布'
-  const binding = []
-  if (data.flowId) binding.push(`flow=${data.flowId}`)
-  if (data.project) binding.push(`工作区 ${data.project}`)
-  const head = `【AimRule 画布】${name}${binding.length ? `（${binding.join('，')}）` : ''}`
-  const flowHint = data.flowId ? `调用 aimrule_* 工具时把 flow 设为 ${data.flowId}；` : ''
-  const selected =
-    Array.isArray(data.selection) && data.selection.length > 0
-      ? `\n当前选中节点：${data.selection.map((node) => `${node.id}（${node.label}）`).join('、')}`
-      : ''
-  return [
-    head,
-    `请优先使用 AimRule 工具读取或更新这张画布；${flowHint}改完后说明改了哪些节点。`,
-    selected,
-    '',
-    `用户：${text}`,
-  ]
-    .filter((line) => line !== '')
-    .join('\n')
-}
-
-/** Queue one prompt in the Session's Harness conversation. */
-export async function sendToMainConversation(client, sessionId, text, meta) {
-  const sessions = client && typeof client.get === 'function' ? client.get('sessions') : null
-  const scope = sessions && typeof sessions.scope === 'function' ? sessions.scope(sessionId) : undefined
-  let conversation = null
-  for (const read of [
-    () => (scope ? scope.conversation : null),
-    () => (scope && typeof scope.get === 'function' ? scope.get('conversation') : null),
-    () => (client && typeof client.get === 'function' ? client.get('conversation') : null),
-  ]) {
-    try {
-      const found = read()
-      if (found && typeof found.send === 'function') {
-        conversation = found
-        break
-      }
-    } catch {
-      /* try the next scope */
-    }
-  }
-  if (!conversation) throw new Error('Harness 主对话不可用')
-  await conversation.send(canvasPrompt(text, meta))
-}
-
 /** The tab body: resolve the Session workspace and wire the page to Harness services. */
 export function AimRuleTabBody(props) {
   const info = props && typeof props.useTabInfo === 'function' ? props.useTabInfo() : null
@@ -4130,7 +4015,6 @@ export function AimRuleTabBody(props) {
     tabVisible: tab ? tab.visible : true,
     openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
     openFileTree: () => openFilesInSidebar(client),
-    sendToConversation: (text, meta) => sendToMainConversation(client, sessionId, text, meta),
   })
 }
 

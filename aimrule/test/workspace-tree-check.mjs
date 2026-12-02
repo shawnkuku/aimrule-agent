@@ -142,8 +142,8 @@ await React.act(async () => {
 const findButton = (label) => [...container.querySelectorAll('button')].find((button) => (button.textContent || '').includes(label))
 
 let failed = 0
-if (!container.querySelector('.aimrule-chatbar')) {
-  console.error('page did not render the main-chat bar')
+if (!container.querySelector('.aimrule-stage')) {
+  console.error('page did not render the canvas')
   process.exit(1)
 }
 const check = (name, ok) => {

@@ -4,11 +4,9 @@ import AimRulePage, {
   AIMRULE_TAB_ID,
   AIMRULE_TAB_KIND,
   aimruleTabDefinition,
-  canvasPrompt,
   createPlugin,
   openFilesInSidebar,
   openSourceInSidebar,
-  sendToMainConversation,
 } from '../src/app.jsx'
 
 /** Bind the browser React instance and return the page component. */
@@ -26,10 +24,8 @@ export function mountTab(React, ReactDOM) {
     AIMRULE_TAB_ID,
     AIMRULE_TAB_KIND,
     aimruleTabDefinition,
-    canvasPrompt,
     createPlugin,
     openFilesInSidebar,
     openSourceInSidebar,
-    sendToMainConversation,
   }
 }

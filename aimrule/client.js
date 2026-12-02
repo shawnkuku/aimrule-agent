@@ -257,6 +257,26 @@
     for (const node of Array.isArray(nodes) ? nodes : []) walk(node);
     return counts;
   }
+  function nodeContextText(doc, ids) {
+    if (!doc) return "";
+    const map = new Map(doc.nodes.map((node) => [node.id, node]));
+    const lines = [];
+    for (const id of ids) {
+      const node = map.get(id);
+      if (!node) continue;
+      const data = node.data || {};
+      const parts = [`[${node.type}] ${data.label || id}`];
+      if (data.condition) parts.push(`\u6761\u4EF6\uFF1A${data.condition}`);
+      if (data.action) parts.push(`\u52A8\u4F5C\uFF1A${data.action}`);
+      if (data.expr) parts.push(`\u516C\u5F0F\uFF1A${data.expr}`);
+      if (node.type === "module") {
+        const children = doc.nodes.filter((item) => item.parentId === node.id);
+        if (children.length > 0) parts.push(`\u5305\u542B ${children.length} \u4E2A\u5B50\u8282\u70B9\uFF1A${children.map((item) => item.data && item.data.label || item.id).join("\u3001")}`);
+      }
+      lines.push(`- ${parts.join("\uFF1B")}`);
+    }
+    return lines.join("\n");
+  }
   function baseName(path) {
     return String(path || "").split("/").filter(Boolean).pop() || "\u9879\u76EE";
   }
@@ -707,20 +727,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-node-src-link{display:flex;align-items:center;gap:3px;width:100%;border:0;background:transparent;font:inherit;font-size:10px;color:var(--aim-accent);padding:0;margin-top:3px;cursor:pointer;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .aimrule-node-src-link:hover{text-decoration:underline}
 .aimrule-node-src-go{opacity:.65;flex:none;margin-left:2px}
-.aimrule-chatbar{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;border-top:.5px solid var(--aim-line);background:var(--aim-base)}
-.aimrule-chatbar-head{display:flex;align-items:center;gap:8px;min-width:0}
-.aimrule-chatbar-title{font-size:11px;font-weight:600;color:var(--aim-text);flex:none}
-.aimrule-chatbar-hint{font-size:10.5px;color:var(--aim-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.aimrule-chatbar-selection{font-size:10px;color:var(--aim-accent);background:var(--aim-accent-soft);border-radius:999px;padding:1px 7px;white-space:nowrap;flex:none;margin-left:auto}
-.aimrule-chatbar-row{display:flex;align-items:flex-end;gap:8px}
-.aimrule-chatbar-input{flex:1;min-width:0;resize:none;field-sizing:content;min-height:34px;max-height:140px;padding:8px 10px;border:.5px solid var(--aim-line-strong);border-radius:10px;background:var(--aim-layer);color:var(--aim-text);font:inherit;font-size:var(--dsh-content-font-size,13px);line-height:1.45;outline:none}
-.aimrule-chatbar-input:focus{border-color:var(--aim-accent);box-shadow:0 0 0 2px var(--aim-accent-soft)}
-.aimrule-chatbar-input::placeholder{color:var(--aim-muted)}
-.aimrule-chatbar-send{flex:none;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--aim-action);color:var(--aim-action-ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
-.aimrule-chatbar-send:disabled{opacity:.4;cursor:default}
-.aimrule-chatbar-foot{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--aim-muted);min-width:0}
-.aimrule-link{border:0;background:transparent;color:var(--aim-accent);font:inherit;font-size:10.5px;cursor:pointer;padding:0;white-space:nowrap;flex:none}
-.aimrule-link:hover{text-decoration:underline}
 .aimrule-source-field{display:flex;align-items:center;gap:4px}
 .aimrule-source-line{width:58px;flex:none}
 .aimrule-source-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -738,7 +744,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
   .aimrule-root-tab .aimrule-workspace-static{display:none}
   .aimrule-root-tab .aimrule-sync{display:none}
   .aimrule-inspector{position:absolute;top:0;right:0;bottom:0;width:min(330px,100%);z-index:22;box-shadow:-16px 0 36px rgba(0,0,0,.18)}
-  .aimrule-root-tab .aimrule-chatbar-hint{display:none}
   .aimrule-root-tab .aimrule-top{padding-left:10px;padding-right:10px}
   .aimrule-root-tab .aimrule-title{max-width:130px}
 }
@@ -2075,8 +2080,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const [nodeMenu, setNodeMenu] = useState(null);
     const [canvasTool, setCanvasTool] = useState("select");
     const [exportTab, setExportTab] = useState("flow.md");
-    const [chatDraft, setChatDraft] = useState("");
-    const [chatSending, setChatSending] = useState(false);
     const [sourcePicker, setSourcePicker] = useState(false);
     const [sourceTargetId, setSourceTargetId] = useState("");
     const [workspaceEntries, setWorkspaceEntries] = useState([]);
@@ -2100,7 +2103,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const savedDocRef = useRef(null);
     const loadedForRef = useRef(null);
     const flowsRef = useRef([]);
-    const chatInputRef = useRef(null);
     const nodeClipboardRef = useRef(null);
     const moduleWrapRef = useRef(null);
     const moduleDragRef = useRef(false);
@@ -2432,7 +2434,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       const onWheel = (event) => {
         const target = event.target;
         if (target && typeof target.closest === "function" && target.closest(
-          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast"
+          ".aimrule-source-modal, .aimrule-picker-body, .aimrule-picker-list, .aimrule-modal, .aimrule-inspector, .aimrule-panel-section, .aimrule-dock, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-menu, .aimrule-notes, .aimrule-hero, .aimrule-toast"
         )) {
           return;
         }
@@ -2736,7 +2738,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const onStageDoubleClick = useCallback(
       (event) => {
         if (event.target.closest && event.target.closest(
-          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes, [data-node-id], [data-edge-id]"
+          ".aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes, [data-node-id], [data-edge-id]"
         )) {
           return;
         }
@@ -2757,7 +2759,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         if (event.button === 2) return;
         if (event.target.closest && (event.target.closest("[data-node-id]") || event.target.closest("[data-edge-id]"))) return;
         if (event.target.closest && event.target.closest(
-          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
+          ".aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
         )) {
           return;
         }
@@ -2839,7 +2841,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const onStageContextMenu = useCallback(
       (event) => {
         if (event.target.closest && event.target.closest(
-          ".aimrule-chatbar, .aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
+          ".aimrule-source-modal, .aimrule-canvas-bar, .aimrule-canvas-crumbs, .aimrule-dock, .aimrule-inspector, .aimrule-zoom, .aimrule-canvas-menu, .aimrule-flow-mask, .aimrule-modal, .aimrule-hero, .aimrule-toast, .aimrule-notes"
         )) {
           return;
         }
@@ -2981,48 +2983,44 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         notify(caught.message || "\u6253\u5F00\u6587\u4EF6\u6811\u5931\u8D25", "error");
       }
     }, [notify, props]);
-    const sendChat = useCallback(async () => {
-      const text = chatDraft.trim();
-      if (!text || chatSending) return;
-      if (typeof props.sendToConversation !== "function") {
-        notify("\u4E3B\u5BF9\u8BDD\u63A5\u53E3\u4E0D\u53EF\u7528\uFF0C\u8BF7\u76F4\u63A5\u5728\u5DE6\u4FA7\u804A\u5929\u6846\u8F93\u5165", "error");
-        return;
-      }
+    const copyCanvasContext = useCallback(async () => {
       const current2 = docRef.current;
-      const selected = current2 ? current2.nodes.filter((node) => selectionRef.current.includes(node.id)).map((node) => ({ id: node.id, type: node.type, label: node.data && node.data.label || node.id })) : [];
-      setChatSending(true);
-      setError("");
+      if (!current2) return;
+      const selected = current2.nodes.filter((node) => selectionRef.current.includes(node.id));
+      const parts = [
+        `\u3010AimRule \u753B\u5E03\u3011${current2.project.name || "\u672A\u547D\u540D\u6D41\u7A0B\u56FE"}${flowId ? `\uFF08flow=${flowId}\uFF09` : ""}${project ? `\uFF0C\u5DE5\u4F5C\u533A ${project}` : ""}`,
+        `\u89C4\u6A21\uFF1A${current2.nodes.length} \u8282\u70B9\u3001${current2.edges.length} \u8FDE\u7EBF\u3001${current2.nodes.filter((node) => node.type === "module").length} \u6A21\u5757\u3002`,
+        selected.length > 0 ? `\u5F53\u524D\u9009\u4E2D\u8282\u70B9\uFF1A${selected.map((node) => `${node.id}\uFF08${node.data && node.data.label || node.id}\uFF09`).join("\u3001")}` : "",
+        `\u8BF7\u4F7F\u7528 aimrule_* \u5DE5\u5177\u8BFB\u53D6\u6216\u66F4\u65B0\u8FD9\u5F20\u753B\u5E03${flowId ? `\uFF0C\u8C03\u7528\u65F6\u628A flow \u8BBE\u4E3A ${flowId}` : ""}\u3002`
+      ].filter(Boolean);
       try {
-        await props.sendToConversation(text, {
-          flowId,
-          project,
-          flowName: current2 && current2.project ? current2.project.name : "",
-          selection: selected
-        });
-        setChatDraft("");
-        notify("\u5DF2\u53D1\u9001\u5230 Harness \u4E3B\u5BF9\u8BDD");
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") throw new Error("\u526A\u8D34\u677F\u4E0D\u53EF\u7528");
+        await navigator.clipboard.writeText(parts.join("\n"));
+        notify("\u5DF2\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587\uFF0C\u53EF\u7C98\u8D34\u5230\u4E3B\u5BF9\u8BDD");
       } catch (caught) {
-        setError(caught.message || "\u53D1\u9001\u5230\u4E3B\u5BF9\u8BDD\u5931\u8D25");
-      } finally {
-        setChatSending(false);
+        notify(caught.message || "\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587\u5931\u8D25", "error");
       }
-    }, [chatDraft, chatSending, flowId, notify, project, props]);
-    const askAboutNodes = useCallback((ids) => {
-      const current2 = docRef.current;
-      const nodes = (Array.isArray(ids) ? ids : []).map((id) => current2 ? current2.nodes.find((node) => node.id === id) : null).filter(Boolean);
-      if (nodes.length === 0) return;
-      const mentions = nodes.map((node) => `@${node.data && node.data.label || node.id}`).join(" ");
-      setChatDraft((existing) => existing.trim() ? `${existing.trim()} ${mentions}` : `\u8BF7\u89E3\u91CA\u5E76\u5B8C\u5584\u8FD9\u4E9B\u8282\u70B9\uFF1A${mentions}`);
-      setSelection(nodes.map((node) => node.id));
-      setSelectedEdge(null);
-      setNodeMenu(null);
-      setCanvasMenu(null);
-      setTimeout(() => {
-        if (chatInputRef.current) chatInputRef.current.focus();
-      }, 30);
-    }, []);
+      setMoreMenu(false);
+    }, [flowId, notify, project]);
+    const copyNodeContext = useCallback(
+      async (ids) => {
+        const current2 = docRef.current;
+        if (!current2) return;
+        const text = nodeContextText(current2, Array.isArray(ids) ? ids : []);
+        if (!text) return;
+        try {
+          if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") throw new Error("\u526A\u8D34\u677F\u4E0D\u53EF\u7528");
+          await navigator.clipboard.writeText(text);
+          notify("\u5DF2\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587\uFF0C\u53EF\u7C98\u8D34\u5230\u4E3B\u5BF9\u8BDD");
+        } catch (caught) {
+          notify(caught.message || "\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587\u5931\u8D25", "error");
+        }
+        setNodeMenu(null);
+        setCanvasMenu(null);
+      },
+      [notify]
+    );
     useEffect(() => {
-      setChatDraft("");
       setSourcePicker(false);
       setSourceTargetId("");
       setWorkspaceEntries([]);
@@ -3033,7 +3031,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       const next = props && typeof props.sessionId === "string" ? props.sessionId : "";
       if (!next || next === sessionId) return;
       setSessionId(next);
-      setChatDraft("");
       setSourcePicker(false);
       setSourceTargetId("");
       setWorkspaceEntries([]);
@@ -4181,7 +4178,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                     },
                     "\u5B8C\u6574\u6A21\u5757\u5E93"
                   ),
-                  h("span", { className: "aimrule-chatbar-hint", style: { marginLeft: "auto" } }, `${modules.length} \u4E2A\u6A21\u5757`)
+                  h("span", { className: "aimrule-hint", style: { marginLeft: "auto" } }, `${modules.length} \u4E2A\u6A21\u5757`)
                 )
               ) : null
             ),
@@ -4297,6 +4294,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             moreMenu ? h(
               "div",
               { className: "aimrule-flow-menu aimrule-more-menu" },
+              h(
+                "button",
+                { className: "aimrule-flow-option", onClick: copyCanvasContext },
+                "\u590D\u5236\u753B\u5E03\u4E0A\u4E0B\u6587"
+              ),
               h(
                 "button",
                 { className: "aimrule-flow-option", onClick: () => {
@@ -4460,16 +4462,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 }
               },
               "\u8F7D\u5165\u793A\u4F8B"
-            ),
-            focusId ? null : h(
-              "button",
-              {
-                className: "aimrule-hero-link",
-                onClick: () => {
-                  if (chatInputRef.current) chatInputRef.current.focus();
-                }
-              },
-              "\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u63CF\u8FF0 \u2192"
             )
           ) : null,
           marquee ? h("div", { className: "aimrule-marquee", style: { left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h } }) : null,
@@ -4563,10 +4555,10 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
               "button",
               {
                 className: "aimrule-add-item",
-                onClick: () => askAboutNodes(nodeMenu.ids)
+                onClick: () => copyNodeContext(nodeMenu.ids)
               },
               h("span", { className: "aimrule-menu-glyph" }, "\u25CC"),
-              "\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u8BE2\u95EE"
+              "\u590D\u5236\u8282\u70B9\u4E0A\u4E0B\u6587"
             ),
             h(
               "button",
@@ -4836,7 +4828,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
                 "div",
                 { key: "batch", className: "aimrule-panel-section" },
                 h("h3", null, "\u6279\u91CF\u64CD\u4F5C"),
-                h("p", { className: "aimrule-hint" }, "\u53F3\u952E\u4EFB\u4E00\u9009\u4E2D\u8282\u70B9\uFF0C\u53EF\u590D\u5236\u3001\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u8BE2\u95EE\u6216\u5408\u5E76\u6A21\u5757\u3002")
+                h("p", { className: "aimrule-hint" }, "\u53F3\u952E\u4EFB\u4E00\u9009\u4E2D\u8282\u70B9\uFF0C\u53EF\u590D\u5236\u8282\u70B9\u3001\u590D\u5236\u4E0A\u4E0B\u6587\u6216\u5408\u5E76\u6A21\u5757\u3002")
               )
             ]
           ),
@@ -4859,53 +4851,6 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
             ]
           )
         ) : null
-      ),
-      h(
-        "div",
-        { className: "aimrule-chatbar", "data-mode": props.mode || "page" },
-        h(
-          "div",
-          { className: "aimrule-chatbar-head" },
-          h("span", { className: "aimrule-chatbar-title" }, "\u4E3B\u5BF9\u8BDD"),
-          h("span", { className: "aimrule-chatbar-hint" }, "\u6D88\u606F\u53D1\u9001\u5230\u5DE6\u4FA7 Harness \u5BF9\u8BDD\uFF0C\u7531 Agent \u8C03\u7528 AimRule \u5DE5\u5177\u8BFB\u5199\u8FD9\u5F20\u753B\u5E03"),
-          selection.length > 0 ? h("span", { className: "aimrule-chatbar-selection" }, `\u5DF2\u9009 ${selection.length} \u4E2A\u8282\u70B9`) : null
-        ),
-        h(
-          "div",
-          { className: "aimrule-chatbar-row" },
-          h("textarea", {
-            ref: chatInputRef,
-            className: "aimrule-chatbar-input",
-            rows: 1,
-            value: chatDraft,
-            placeholder: "\u5728\u4E3B\u5BF9\u8BDD\u4E2D\u63CF\u8FF0\u8981\u65B0\u589E\u6216\u4FEE\u6539\u7684\u89C4\u5219\u2026\uFF08Enter \u53D1\u9001\uFF0CShift+Enter \u6362\u884C\uFF09",
-            onChange: (event) => setChatDraft(event.target.value),
-            onKeyDown: (event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                sendChat();
-              }
-            }
-          }),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "aimrule-chatbar-send",
-              disabled: chatSending || chatDraft.trim().length === 0,
-              onClick: sendChat,
-              title: "\u53D1\u9001\u5230 Harness \u4E3B\u5BF9\u8BDD"
-            },
-            chatSending ? "\u2026" : "\u53D1\u9001"
-          )
-        ),
-        h(
-          "div",
-          { className: "aimrule-chatbar-foot" },
-          h("button", { type: "button", className: "aimrule-link", onClick: openWorkspaceTree }, "\u5728\u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E2D\u5B9A\u4F4D"),
-          h("span", { className: "aimrule-spacer" }),
-          h("span", { className: "aimrule-chatbar-hint" }, selection.length > 0 ? "\u9009\u4E2D\u7684\u8282\u70B9\u4F1A\u968F\u8BF7\u6C42\u4E00\u8D77\u8BF4\u660E" : "\u70B9\u9009\u8282\u70B9\uFF0C\u53EF\u628A\u5B83\u7684\u4E0A\u4E0B\u6587\u5E26\u8FDB\u8BF7\u6C42")
-        )
       ),
       sourcePicker ? h(
         "div",
@@ -5573,45 +5518,6 @@ ${content}`).join("");
     if (!sidebar || typeof sidebar.openTab !== "function") throw new Error("Harness \u5DE5\u4F5C\u533A\u6587\u4EF6\u6811\u4E0D\u53EF\u7528");
     sidebar.openTab("files");
   }
-  function canvasPrompt(text, meta) {
-    const data = meta || {};
-    const name = data.flowName || "\u5F53\u524D\u753B\u5E03";
-    const binding = [];
-    if (data.flowId) binding.push(`flow=${data.flowId}`);
-    if (data.project) binding.push(`\u5DE5\u4F5C\u533A ${data.project}`);
-    const head = `\u3010AimRule \u753B\u5E03\u3011${name}${binding.length ? `\uFF08${binding.join("\uFF0C")}\uFF09` : ""}`;
-    const flowHint = data.flowId ? `\u8C03\u7528 aimrule_* \u5DE5\u5177\u65F6\u628A flow \u8BBE\u4E3A ${data.flowId}\uFF1B` : "";
-    const selected = Array.isArray(data.selection) && data.selection.length > 0 ? `
-\u5F53\u524D\u9009\u4E2D\u8282\u70B9\uFF1A${data.selection.map((node) => `${node.id}\uFF08${node.label}\uFF09`).join("\u3001")}` : "";
-    return [
-      head,
-      `\u8BF7\u4F18\u5148\u4F7F\u7528 AimRule \u5DE5\u5177\u8BFB\u53D6\u6216\u66F4\u65B0\u8FD9\u5F20\u753B\u5E03\uFF1B${flowHint}\u6539\u5B8C\u540E\u8BF4\u660E\u6539\u4E86\u54EA\u4E9B\u8282\u70B9\u3002`,
-      selected,
-      "",
-      `\u7528\u6237\uFF1A${text}`
-    ].filter((line) => line !== "").join("\n");
-  }
-  async function sendToMainConversation(client, sessionId, text, meta) {
-    const sessions = client && typeof client.get === "function" ? client.get("sessions") : null;
-    const scope = sessions && typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
-    let conversation = null;
-    for (const read of [
-      () => scope ? scope.conversation : null,
-      () => scope && typeof scope.get === "function" ? scope.get("conversation") : null,
-      () => client && typeof client.get === "function" ? client.get("conversation") : null
-    ]) {
-      try {
-        const found = read();
-        if (found && typeof found.send === "function") {
-          conversation = found;
-          break;
-        }
-      } catch {
-      }
-    }
-    if (!conversation) throw new Error("Harness \u4E3B\u5BF9\u8BDD\u4E0D\u53EF\u7528");
-    await conversation.send(canvasPrompt(text, meta));
-  }
   function AimRuleTabBody(props) {
     const info = props && typeof props.useTabInfo === "function" ? props.useTabInfo() : null;
     const sessionId = props && typeof props.sessionId === "string" ? props.sessionId : "";
@@ -5630,8 +5536,7 @@ ${content}`).join("");
       lockedProjectLabel: cwd ? baseName(cwd) : "",
       tabVisible: tab ? tab.visible : true,
       openSource: (locator) => openSourceInSidebar(client, sessionId, locator),
-      openFileTree: () => openFilesInSidebar(client),
-      sendToConversation: (text, meta) => sendToMainConversation(client, sessionId, text, meta)
+      openFileTree: () => openFilesInSidebar(client)
     });
   }
   function createPlugin() {
