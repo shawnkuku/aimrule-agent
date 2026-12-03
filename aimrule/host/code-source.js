@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { collectMethodSections, isMethodLanguage, selectEntryMethod } from './code-methods.js'
 import { lineAt } from './source-locate.js'
+import { stripCodeComments } from './code-comments.js'
 
 export const MAX_CODE_FILES = 16
 export const MAX_CODE_CHARS = 90000
@@ -115,7 +116,8 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
   // Sending every method in a 300 KB file dilutes the prompt and makes the
   // model's JSON output time out.
   if (methodLanguage) {
-    const fullText = await readFile(entry, 'utf8').catch(() => null)
+    const rawText = await readFile(entry, 'utf8').catch(() => null)
+    const fullText = rawText === null ? null : stripCodeComments(rawText, entry)
     const selected = fullText === null ? null : selectEntryMethod(fullText, options.method)
     if (fullText !== null && selected) {
       const headerStart = Math.max(0, selected.start - 4000)
@@ -162,7 +164,8 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
     if (seen.has(file)) continue
     seen.add(file)
     if (!isReadableSource(file)) continue
-    const text = await readFile(file, 'utf8').catch(() => null)
+    const raw = await readFile(file, 'utf8').catch(() => null)
+    const text = raw === null ? null : stripCodeComments(raw, file)
     if (text === null) continue
     const limit = file === entry ? entryLimit : maxChars
     const room = limit - total

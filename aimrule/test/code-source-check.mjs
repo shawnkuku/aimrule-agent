@@ -51,7 +51,13 @@ try {
 
   await writeFile(
     join(root, 'src', 'A.cs'),
-    'public class A\n{\n    public void Run()\n    {\n        var b = new B();\n        b.Inner();\n    }\n}\n',
+    '// if (COMMENTED_RULE) { return; }\n' +
+      '/* COMMENTED_BLOCK */\n' +
+      '#if false\n' +
+      'public class Disabled { public void Nope() { } }\n' +
+      '#else\n' +
+      'public class A\n{\n    public void Run()\n    {\n        var b = new B();\n        // b.Other();\n        b.Inner();\n        var url = "http://example";\n    }\n}\n' +
+      '#endif\n',
     'utf8',
   )
   await writeFile(
@@ -74,6 +80,10 @@ try {
   assert.equal(deep.startLine, 8, 'second-level method keeps its absolute start line')
   assert.equal(inner.file, 'src/B.cs')
   assert.equal(cs.files[0].startLine, 1, 'the entry excerpt starts at line 1')
+  const collectedText = cs.files.map((file) => file.text).join('\n')
+  assert.ok(!collectedText.includes('COMMENTED_RULE') && !collectedText.includes('COMMENTED_BLOCK'))
+  assert.ok(!collectedText.includes('DISABLED_RULE') && !collectedText.includes('Disabled'))
+  assert.ok(collectedText.includes('http://example'), 'comment syntax inside strings survives')
   const deeper = cs.files.find((file) => file.path.endsWith('C.cs :: C.Deeper'))
   assert.ok(deeper, 'calls beyond the second level are included by default')
   assert.equal(inner.depth, 0)

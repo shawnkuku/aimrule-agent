@@ -63,6 +63,7 @@ console.log('PASS module call cycles remove a back edge')
 assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('最多 5 层'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('A→B→A'))
+assert.ok(CODE_EXTRACT_SYSTEM.includes('注释掉的代码'))
 console.log('PASS code prompt allows nested modules and forbids mutual module cycles')
 
 const callTreeText = sourceCallTree({

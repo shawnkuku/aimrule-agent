@@ -3,6 +3,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { lineAt } from './source-locate.js'
+import { stripCodeComments } from './code-comments.js'
 
 const METHOD_EXTENSIONS = new Set([
   '.cs', '.java', '.kt', '.kts', '.scala', '.swift', '.go', '.rs', '.php', '.dart',
@@ -249,6 +250,7 @@ async function listCodeFiles(root, limit) {
  * @returns `{ sections, truncated }`.
  */
 export async function collectMethodSections(entryPath, entryText, rootDir, options = {}) {
+  entryText = stripCodeComments(entryText, entryPath)
   if (!MODEL_EXTENSIONS.has(extname(entryPath).toLowerCase())) return { sections: [], truncated: false }
   const root = resolve(rootDir)
   const maxMethods = Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 8
@@ -262,7 +264,10 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
 
   const cache = new Map()
   const read = async (file) => {
-    if (!cache.has(file)) cache.set(file, await readFile(file, 'utf8').catch(() => null))
+    if (!cache.has(file)) {
+      const raw = await readFile(file, 'utf8').catch(() => null)
+      cache.set(file, raw === null ? null : stripCodeComments(raw, file))
+    }
     return cache.get(file)
   }
 
