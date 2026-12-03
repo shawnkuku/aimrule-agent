@@ -66,6 +66,16 @@ export function moduleIdentity(node) {
   return label ? `file:${file}:${label}` : ''
 }
 
+/** Source identity for a call placeholder, not just a module node. */
+function sourceIdentity(node) {
+  if (!node) return ''
+  if (node.type === 'module') return moduleIdentity(node)
+  if (node.type !== 'action') return ''
+  const file = normalizeFile((node.data || {}).file)
+  const line = sourceLineOf(node)
+  return file && line > 0 ? `loc:${file}:${line}` : ''
+}
+
 function descendantsOf(id, children) {
   const out = []
   const queue = [...(children.get(id) || [])]
@@ -221,4 +231,99 @@ export function reuseModules(nodes, edges, previousNodes) {
     .filter((edge) => !dropped.has(edge.source) && !dropped.has(edge.target))
     .filter((edge) => validIds.has(edge.source) && validIds.has(edge.target))
   return { nodes: kept, edges: nextEdges, reused: [...replacements.entries()] }
+}
+
+/**
+ * Replace incoming placeholder modules with a complete module subtree from the
+ * workspace catalog. This is how a later algorithm references a method module
+ * that already exists in another flowchart: the module is copied once, with
+ * its internal nodes and edges, and every caller points at that copy.
+ *
+ * @param nodes - incoming normalized nodes.
+ * @param edges - incoming normalized edges.
+ * @param catalog - workspace.modules() rows.
+ * @param prefix - unique id prefix for the imported subtrees.
+ * @returns incoming graph with imported modules.
+ */
+export function importCatalogModules(nodes, edges, catalog, prefix = 'import_') {
+  const incoming = Array.isArray(nodes) ? nodes : []
+  const list = Array.isArray(edges) ? edges : []
+  const byKey = new Map()
+  for (const entry of Array.isArray(catalog) ? catalog : []) {
+    if (!entry || !entry.moduleId || !Array.isArray(entry.nodes)) continue
+    const root = entry.nodes.find((node) => node.id === entry.moduleId)
+    if (!root) continue
+    const key = moduleIdentity(root)
+    if (!key) continue
+    const current = byKey.get(key)
+    if (!current || (entry.nodes?.length || 0) > (current.nodes?.length || 0)) byKey.set(key, entry)
+  }
+  if (byKey.size === 0) return { nodes: incoming, edges: list, imported: [] }
+  const children = new Map()
+  for (const node of incoming) {
+    if (!node.parentId) continue
+    if (!children.has(node.parentId)) children.set(node.parentId, [])
+    children.get(node.parentId).push(node.id)
+  }
+  const replacements = new Map()
+  const dropped = new Set()
+  const importedNodes = []
+  const importedEdges = []
+  const keyRoots = new Map()
+  let serial = 0
+  for (const node of incoming) {
+    const key = sourceIdentity(node)
+    const entry = key ? byKey.get(key) : null
+    if (!entry) continue
+    const catRoot = entry.nodes.find((item) => item.id === entry.moduleId)
+    if (!catRoot) continue
+    // A module that already contains logic is still replaced by the catalog
+    // copy: one source method must produce one deterministic subtree.
+    if (!keyRoots.has(key)) {
+      const localPrefix = `${prefix}${serial++}_`
+      const idMap = new Map()
+      for (const item of entry.nodes) idMap.set(item.id, `${localPrefix}${item.id}`)
+      const newRootId = idMap.get(entry.moduleId)
+      const rootPos = catRoot.pos || { x: 0, y: 0 }
+      const targetPos = node.pos || { x: 0, y: 0 }
+      for (const item of entry.nodes) {
+        const parentId = item.id === entry.moduleId
+          ? node.parentId || null
+          : idMap.get(item.parentId) || newRootId
+        importedNodes.push({
+          ...item,
+          id: idMap.get(item.id),
+          parentId,
+          pos: {
+            x: targetPos.x + ((item.pos && item.pos.x) || 0) - rootPos.x,
+            y: targetPos.y + ((item.pos && item.pos.y) || 0) - rootPos.y,
+          },
+          data: { ...(item.data || {}) },
+        })
+      }
+      for (const [index, edge] of entry.edges.entries()) {
+        const source = idMap.get(edge.source)
+        const target = idMap.get(edge.target)
+        if (!source || !target) continue
+        importedEdges.push({ ...edge, id: `${localPrefix}e${index}`, source, target })
+      }
+      keyRoots.set(key, newRootId)
+    }
+    replacements.set(node.id, keyRoots.get(key))
+    if (node.type === 'module') for (const id of descendantsOf(node.id, children)) dropped.add(id)
+  }
+  if (replacements.size === 0) return { nodes: incoming, edges: list, imported: [] }
+  const kept = incoming
+    .filter((node) => !replacements.has(node.id) && !dropped.has(node.id))
+    .map((node) => (node.parentId && replacements.has(node.parentId) ? { ...node, parentId: replacements.get(node.parentId) } : node))
+  const valid = new Set([...kept.map((node) => node.id), ...importedNodes.map((node) => node.id)])
+  const nextEdges = list
+    .map((edge) => ({
+      ...edge,
+      source: replacements.get(edge.source) || edge.source,
+      target: replacements.get(edge.target) || edge.target,
+    }))
+    .filter((edge) => !dropped.has(edge.source) && !dropped.has(edge.target))
+    .filter((edge) => valid.has(edge.source) && valid.has(edge.target))
+  return { nodes: [...kept, ...importedNodes], edges: [...nextEdges, ...importedEdges], imported: [...keyRoots.keys()] }
 }

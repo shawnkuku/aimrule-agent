@@ -22,7 +22,7 @@ export { normalizeState }
 import { StoreManager } from './host/storage.js'
 import { collectCodeSources } from './host/code-source.js'
 import { locateNodeSources, resolveQuoteLine } from './host/source-locate.js'
-import { breakModuleCycles, dedupeModules, moduleIdentity, reuseModules } from './host/module-graph.js'
+import { breakModuleCycles, dedupeModules, importCatalogModules, moduleIdentity, reuseModules } from './host/module-graph.js'
 import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
 export const name = 'aimrule'
@@ -754,17 +754,40 @@ export function apply(ctx, config = {}) {
       const store = await storeFor(project, flow)
       const previous = await store.read()
       const merging = mode === 'merge' && previous.nodes.length > 0
+      // A later algorithm can reuse method modules from other flows in the
+      // same workspace. The catalog is only read for code extraction.
+      const catalog = kind === 'code' ? await store.workspace.modules() : []
+      const otherModules = catalog.filter((entry) => entry.flowId !== store.id)
       // Give the model the modules it can reuse. The host also enforces reuse
       // by source identity after the response, so a missed hint cannot create
       // a second copy of one method.
-      const reusable = merging && kind === 'code'
-        ? previous.nodes.filter((node) => node.type === 'module' && moduleIdentity(node)).slice(0, 60)
-        : []
-      const reuseBlock = reusable.length > 0
+      const reusable = []
+      const seenReusable = new Set()
+      if (merging && kind === 'code') {
+        for (const node of previous.nodes) {
+          if (node.type !== 'module') continue
+          const key = moduleIdentity(node)
+          if (!key || seenReusable.has(key)) continue
+          seenReusable.add(key)
+          reusable.push(node)
+        }
+      }
+      if (kind === 'code') {
+        for (const entry of otherModules) {
+          const root = entry.nodes.find((node) => node.id === entry.moduleId)
+          if (!root) continue
+          const key = moduleIdentity(root)
+          if (!key || seenReusable.has(key)) continue
+          seenReusable.add(key)
+          reusable.push(root)
+        }
+      }
+      const reusableLimited = reusable.slice(0, 80)
+      const reuseBlock = reusableLimited.length > 0
         ? [
             '',
             '可复用模块（已有；材料涉及这些方法时直接复用，不要新建同名/同 file:line 的重复 module）：',
-            ...reusable.map((node) => {
+            ...reusableLimited.map((node) => {
               const data = node.data || {}
               return `- ${data.label || node.id}｜${data.file || ''}:${Number(data.line) || 0}`
             }),
@@ -803,6 +826,17 @@ export function apply(ctx, config = {}) {
         }
         locateNodeSources(normalized.nodes, codeFiles)
       }
+      let importedModules = 0
+      if (kind === 'code' && otherModules.length > 0) {
+        const imported = importCatalogModules(
+          normalized.nodes,
+          normalized.edges,
+          otherModules,
+          `catalog${Date.now().toString(36)}_`,
+        )
+        normalized = { ...normalized, nodes: imported.nodes, edges: imported.edges }
+        importedModules = imported.imported.length
+      }
       let incoming = normalized
       let reusedCount = 0
       if (merging) {
@@ -820,7 +854,8 @@ export function apply(ctx, config = {}) {
       const finalEdges = moduleGraph.removed.length > 0 ? moduleGraph.edges : deduped.edges
       const cycle = findCycle(deduped.nodes, finalEdges)
       const notes = Array.isArray(value.notes) ? [...value.notes] : []
-      if (reusedCount > 0) notes.push(`已复用 ${reusedCount} 个已有方法模块，未重复导入其内部节点。`)
+      if (importedModules > 0) notes.push(`已从模块库复用 ${importedModules} 个方法模块及其内部节点。`)
+      if (reusedCount > 0) notes.push(`已复用 ${reusedCount} 个当前流程已有方法模块，未重复导入其内部节点。`)
       if (deduped.merged.length > 0) {
         const mergedLabels = [...new Set(deduped.merged.map((item) => item.from))].slice(0, 8)
         notes.push(`合并了重复方法模块：${mergedLabels.join('、')}${deduped.merged.length > mergedLabels.length ? ' 等' : ''}；多个调用方共享同一个 module。`)

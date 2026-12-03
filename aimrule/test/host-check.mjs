@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { apply, findCycle, graphIssues, sourceCallTree } from '../index.js'
 import { normalizeState } from '../host/state.js'
-import { breakModuleCycles, dedupeModules, reuseModules } from '../host/module-graph.js'
+import { breakModuleCycles, dedupeModules, importCatalogModules, reuseModules } from '../host/module-graph.js'
 import { CODE_EXTRACT_SYSTEM } from '../host/llm.js'
 
 let route
@@ -93,6 +93,40 @@ assert.equal(reused.reused.length, 1)
 assert.deepEqual(reused.nodes.map((node) => node.id), ['nx'])
 assert.deepEqual(reused.edges.map((edge) => [edge.source, edge.target]), [['nx', 'p1']])
 console.log('PASS merge mode reuses an existing method module instead of importing a copy')
+
+const catalogEntry = {
+  flowId: 'other-flow',
+  flowName: 'Other',
+  moduleId: 'p1',
+  name: 'Shared',
+  nodeCount: 3,
+  nodes: [
+    { id: 'p1', type: 'module', parentId: null, pos: { x: 0, y: 0 }, data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+    { id: 'ps', type: 'start', parentId: 'p1', pos: { x: 0, y: 100 }, data: { label: 'S' } },
+    { id: 'pa', type: 'action', parentId: 'p1', pos: { x: 0, y: 200 }, data: { label: 'A' } },
+  ],
+  edges: [{ id: 'pe', source: 'ps', target: 'pa' }],
+}
+const importedGraph = importCatalogModules(
+  [
+    { id: 'n1', type: 'module', parentId: null, pos: { x: 300, y: 40 }, data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+    { id: 'ns', type: 'start', parentId: 'n1', pos: { x: 0, y: 0 }, data: { label: 'S' } },
+    { id: 'nx', type: 'action', parentId: null, pos: { x: 600, y: 0 }, data: { label: 'Caller' } },
+  ],
+  [{ id: 'ne', source: 'nx', target: 'n1' }],
+  [catalogEntry],
+  'cat_',
+)
+const importedRoot = importedGraph.nodes.find((node) => node.type === 'module')
+assert.equal(importedGraph.imported.length, 1)
+assert.ok(importedRoot && importedRoot.id.startsWith('cat_'))
+assert.ok(!importedGraph.nodes.some((node) => node.id === 'n1' || node.id === 'ns'))
+assert.ok(importedGraph.nodes.some((node) => node.id === 'nx'))
+assert.ok(importedGraph.edges.some((edge) => edge.source === 'nx' && edge.target === importedRoot.id))
+assert.ok(importedGraph.nodes.some((node) => node.type === 'start' && node.parentId === importedRoot.id))
+console.log('PASS a later algorithm imports a complete module from the workspace catalog')
+
+
 assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('最多 5 层'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('A→B→A'))
@@ -357,6 +391,37 @@ assert.ok(!mergedState.nodes.some((node) => node.id === 'n1' || node.id === 'ns'
 const mergedCaller = mergedState.nodes.find((node) => node.data.label === 'Caller')
 assert.ok(mergedCaller && mergedState.edges.some((edge) => edge.source === mergedCaller.id && edge.target === 'p1'))
 console.log('PASS merge generation reuses the existing method module')
+
+const catalogDoc = {
+  version: 1,
+  project: { name: '模块库' },
+  nodes: [
+    { id: 'c1', type: 'module', pos: { x: 0, y: 0 }, data: { label: 'Shared', file: 'src/Catalog.cs', line: 10 } },
+    { id: 'cs', type: 'start', parentId: 'c1', pos: { x: 0, y: 100 }, data: { label: 'S' } },
+  ],
+  edges: [],
+}
+await call({ state: catalogDoc, project: llmWorkspace, flow: 'catalog-flow' }, `/aimrule/api/state${llmQuery}`)
+llmResponses.push(JSON.stringify({
+  project: { name: '后续算法' },
+  nodes: [
+    { id: 'n1', type: 'module', data: { label: 'Shared', file: 'src/Catalog.cs', line: 10 } },
+    { id: 'ns', type: 'start', parentId: 'n1', data: { label: 'S' } },
+    { id: 'nx', type: 'action', data: { label: 'Caller' } },
+  ],
+  edges: [{ id: 'ne', source: 'nx', target: 'n1' }],
+}))
+const laterGenerated = await call({ text: '调用 Shared 方法。', project: llmWorkspace, flow: 'later-flow', kind: 'code' }, '/aimrule/api/generate')
+assert.equal(laterGenerated.status, 200)
+assert.ok(laterGenerated.data.notes.some((note) => note.includes('模块库')))
+const laterState = (await call(undefined, `/aimrule/api/state?project=${encodeURIComponent(llmWorkspace)}&flow=later-flow`, 'GET')).data.state
+const laterModule = laterState.nodes.find((node) => node.type === 'module')
+assert.ok(laterModule && laterModule.id.startsWith('catalog'))
+assert.equal(laterState.nodes.filter((node) => node.type === 'module').length, 1)
+assert.ok(laterState.nodes.some((node) => node.type === 'start' && node.parentId === laterModule.id))
+const laterCaller = laterState.nodes.find((node) => node.data.label === 'Caller')
+assert.ok(laterCaller && laterState.edges.some((edge) => edge.source === laterCaller.id && edge.target === laterModule.id))
+console.log('PASS a new flow imports the shared method module from another flow')
 
 llmResponses.push('not json', JSON.stringify({ cases: [{ id: 'retry', name: '重试用例', rule: 's', inputs: {}, expect: {} }], defaults: {} }))
 const retried = await call({ project: llmWorkspace, flow: llmFlow, doc: aiDoc }, '/aimrule/api/tests/generate')
