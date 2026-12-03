@@ -240,6 +240,16 @@ const checks = [
 
 let failed = 0
 
+/* ------------------------------------------------------ node shapes */
+
+const shapeNames = [...container.querySelectorAll('.aimrule-node')].map((node) => node.getAttribute('data-shape'))
+const allShaped = [...container.querySelectorAll('.aimrule-node')].every(
+  (node) => node.querySelector('.aimrule-node-shape') && node.querySelectorAll('.aimrule-node-shape > *').length > 0,
+)
+const distinctShapes = new Set(shapeNames).size
+console.log(`${allShaped && distinctShapes >= 4 ? 'PASS' : 'FAIL'} node types render distinct dsh-flow style shapes`)
+if (!(allShaped && distinctShapes >= 4)) failed += 1
+
 /* ----------------------------------------------------- project selection */
 
 const projectTrigger = container.querySelector('.aimrule-workspace-trigger')
@@ -480,6 +490,7 @@ await React.act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 20))
 })
 const injected = container.querySelector('[data-type="database"]')
+const databaseShape = injected && injected.getAttribute('data-shape') === 'cylinder' && Boolean(injected.querySelector('.aimrule-node-shape ellipse'))
 if (injected) await openNodeProperties(injected.getAttribute('data-node-id'))
 const dbSelect = [...container.querySelectorAll('.aimrule-inspector select')].find((select) => select.value === 'database')
 const typeManagerReady = optionalHiddenByDefault && Boolean(typeModal) && optionalShownAfterEnable && Boolean(injected && dbSelect)

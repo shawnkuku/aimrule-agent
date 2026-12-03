@@ -118,6 +118,10 @@ legacy Office import.
   enter it.
 - Drag a connection line (or its selected round handle) to bend it around other
   nodes; the edge inspector's **拉直连线** resets the curve.
+- Node silhouettes follow dsh-flow's shape language: stadium for start/end
+  terminals, diamond for decisions, rectangle/rounded for compute/action,
+  subroutine for modules, cylinder for data, and the matching input/output,
+  manual, preparation, document, delay, connector, and note shapes.
 - Right-click a node for **属性**, copy, insert-into-main-chat, merge, or delete;
   right-click an edge for **属性**, straighten, or delete; right-click blank
   space to create/copy/paste.
@@ -297,6 +301,10 @@ PDF / 旧版 Office 时需要。
 - 拖节点移动；拖右侧端点连线；双击模块进入内部。
 - 拖拽连线（或选中后的圆点）可以拉扯弧度、绕开其他节点；连线检查器里的
   **拉直连线** 可恢复默认曲线。
+- 节点轮廓参考 dsh-flow：开始/结束用跑道与双圆，判断用菱形，计算/动作用矩形/
+  圆角矩形，模块用子程序双框，数据用圆柱，输入/输出、人工、准备、文档、延迟、
+  连接点、注释分别使用对应的平行四边形、旗形、梯形、六边形、文档、D 形、圆形、
+  折角形状。
 - 右键节点：属性、复制、插入主对话、合并模块、删除；右键连线：属性、拉直、删除；
   右键空白：新建/复制/粘贴。
 - 自动布局提供 **纵向**（默认，自上而下）和 **横向**（从左到右），在工具条或

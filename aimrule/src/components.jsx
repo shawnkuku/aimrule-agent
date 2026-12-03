@@ -1,5 +1,6 @@
 import { h, useState, useEffect, useRef, useMemo } from './react.js'
-import { TYPE_META, posOf, baseName, sourceLocationOf } from './flow-model.js'
+import { NODE_W, NODE_H, TYPE_META, posOf, baseName, sourceLocationOf } from './flow-model.js'
+import { nodeShapeParts } from './shapes.js'
 
 export function AimRuleIcon({ size = 16 }) {
   return h(
@@ -39,12 +40,26 @@ export function NodeCard({ node, selected, connectTarget, childCount, onMouseDow
       'data-connect-target': Boolean(connectTarget),
       'data-module': node.type === 'module',
       'data-type': node.type,
+      'data-shape': meta.shape || 'rounded',
       style: { left: posOf(node).x, top: posOf(node).y },
       onMouseDown,
       onDoubleClick,
       onMouseUp: (event) => onConnectEnd(event, node.id),
       title: node.type === 'module' ? '双击进入模块内部' : `${meta.label}：${data.label || node.id}`,
     },
+    h(
+      'svg',
+      {
+        className: 'aimrule-node-shape',
+        viewBox: `0 0 ${NODE_W} ${NODE_H}`,
+        preserveAspectRatio: 'none',
+        'aria-hidden': true,
+        focusable: 'false',
+      },
+      ...nodeShapeParts(meta.shape || 'rounded', NODE_W, NODE_H).map((part, index) =>
+        h(part.tag, { key: index, ...part.attrs, className: part.className }),
+      ),
+    ),
     h(
       'div',
       { className: 'aimrule-node-head' },

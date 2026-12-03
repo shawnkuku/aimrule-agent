@@ -44,17 +44,18 @@
   var MIN_K = 0.25;
   var MAX_K = 2.4;
   var TYPE_META = {
-    start: { label: "\u5F00\u59CB", glyph: "\u25B6", color: "var(--aimrule-start)", hint: "\u8F93\u5165\u4E0E\u5165\u53E3" },
-    judge: { label: "\u5224\u65AD", glyph: "\u25C6", color: "var(--aimrule-judge)", hint: "IF \u6761\u4EF6\u5206\u652F" },
-    calc: { label: "\u8BA1\u7B97", glyph: "\u2211", color: "var(--aimrule-calc)", hint: "\u516C\u5F0F\u4E0E\u67E5\u8868" },
-    action: { label: "\u52A8\u4F5C", glyph: "\u26A1", color: "var(--aimrule-action)", hint: "\u6267\u884C\u4E0E\u526F\u4F5C\u7528" },
-    end: { label: "\u7ED3\u675F", glyph: "\u25A0", color: "var(--aimrule-end)", hint: "\u8F93\u51FA\u4E0E\u7ED3\u679C" },
-    module: { label: "\u6A21\u5757", glyph: "\u25A3", color: "var(--aimrule-module)", hint: "\u53EF\u5D4C\u5957\u9ED1\u76D2" },
+    start: { label: "\u5F00\u59CB", glyph: "\u25B6", color: "var(--aimrule-start)", hint: "\u8F93\u5165\u4E0E\u5165\u53E3", shape: "stadium" },
+    judge: { label: "\u5224\u65AD", glyph: "\u25C6", color: "var(--aimrule-judge)", hint: "IF \u6761\u4EF6\u5206\u652F", shape: "diamond" },
+    calc: { label: "\u8BA1\u7B97", glyph: "\u2211", color: "var(--aimrule-calc)", hint: "\u516C\u5F0F\u4E0E\u67E5\u8868", shape: "rectangle" },
+    action: { label: "\u52A8\u4F5C", glyph: "\u26A1", color: "var(--aimrule-action)", hint: "\u6267\u884C\u4E0E\u526F\u4F5C\u7528", shape: "rounded" },
+    end: { label: "\u7ED3\u675F", glyph: "\u25A0", color: "var(--aimrule-end)", hint: "\u8F93\u51FA\u4E0E\u7ED3\u679C", shape: "doubleCircle" },
+    module: { label: "\u6A21\u5757", glyph: "\u25A3", color: "var(--aimrule-module)", hint: "\u53EF\u5D4C\u5957\u9ED1\u76D2", shape: "subroutine" },
     database: {
       label: "\u6570\u636E\u5E93",
       glyph: "\u25A4",
       color: "var(--aimrule-database)",
       hint: "\u6570\u636E\u5B58\u50A8\u4E0E\u8BFB\u5199",
+      shape: "cylinder",
       optional: true,
       desc: "\u6570\u636E\u5E93\u3001\u7F13\u5B58\u6216\u5B58\u50A8\u8868\u7684\u8BFB\u5199\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u5706\u67F1\u5F62\u72B6\u3002"
     },
@@ -63,6 +64,7 @@
       glyph: "\u2198",
       color: "var(--aimrule-input)",
       hint: "\u5916\u90E8\u6570\u636E\u8FDB\u5165",
+      shape: "parallelogram",
       optional: true,
       desc: "\u5916\u90E8\u6570\u636E\u6216\u53C2\u6570\u8FDB\u5165\u6D41\u7A0B\u7684\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u5E73\u884C\u56DB\u8FB9\u5F62\u3002"
     },
@@ -71,6 +73,7 @@
       glyph: "\u2197",
       color: "var(--aimrule-output)",
       hint: "\u7ED3\u679C\u4EA7\u51FA",
+      shape: "asymmetric",
       optional: true,
       desc: "\u6587\u4EF6\u3001\u7ED3\u679C\u6216\u5916\u90E8\u52A8\u4F5C\u7684\u8F93\u51FA\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u65D7\u5F62/\u53CD\u5411\u5E73\u884C\u56DB\u8FB9\u5F62\u3002"
     },
@@ -79,6 +82,7 @@
       glyph: "\u261D",
       color: "var(--aimrule-manual)",
       hint: "\u4EBA\u5DE5\u64CD\u4F5C/\u4ECB\u5165",
+      shape: "trapezoid",
       optional: true,
       desc: "\u9700\u8981\u4EBA\u5DE5\u5904\u7406\u3001\u590D\u6838\u6216\u5F55\u5165\u7684\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u68AF\u5F62\u3002"
     },
@@ -87,6 +91,7 @@
       glyph: "\u261D",
       color: "var(--aimrule-manual)",
       hint: "\u4EBA\u5DE5\u4EA7\u51FA\u7684\u7ED3\u679C",
+      shape: "trapezoidAlt",
       optional: true,
       desc: "\u4EBA\u5DE5\u586B\u5199\u3001\u5BA1\u6838\u540E\u4EA7\u51FA\u7684\u7ED3\u679C\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u53CD\u5411\u68AF\u5F62\u3002"
     },
@@ -95,6 +100,7 @@
       glyph: "\u2B21",
       color: "var(--aimrule-preparation)",
       hint: "\u6D41\u7A0B\u51C6\u5907/\u6C47\u5408",
+      shape: "hexagon",
       optional: true,
       desc: "\u51C6\u5907\u52A8\u4F5C\u6216\u591A\u8DEF\u6C47\u5408\u8282\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u516D\u8FB9\u5F62\u3002"
     },
@@ -103,6 +109,7 @@
       glyph: "\u25A5",
       color: "var(--aimrule-document)",
       hint: "\u6587\u6863/\u62A5\u8868",
+      shape: "document",
       optional: true,
       desc: "\u751F\u6210\u6216\u8BFB\u53D6\u6587\u6863\u3001\u62A5\u8868\u3001\u51ED\u8BC1\u7684\u8282\u70B9\u3002"
     },
@@ -111,6 +118,7 @@
       glyph: "\u25F7",
       color: "var(--aimrule-delay)",
       hint: "\u7B49\u5F85/\u5B9A\u65F6",
+      shape: "delay",
       optional: true,
       desc: "\u7B49\u5F85\u3001\u5B9A\u65F6\u6216\u8D85\u65F6\u8282\u70B9\uFF1B\u6D4B\u8BD5\u6267\u884C\u65F6\u6309\u666E\u901A\u6B65\u9AA4\u901A\u8FC7\u3002"
     },
@@ -119,6 +127,7 @@
       glyph: "\u25CB",
       color: "var(--aimrule-connector)",
       hint: "\u8DE8\u533A\u57DF\u8FDE\u63A5",
+      shape: "circle",
       optional: true,
       desc: "\u8DE8\u533A\u57DF\u6216\u8DE8\u9875\u7684\u8FDE\u7EBF\u951A\u70B9\uFF0C\u5BF9\u5E94 dsh-flow \u7684\u5706\u5F62\u3002"
     },
@@ -127,6 +136,7 @@
       glyph: "\u270E",
       color: "var(--aimrule-note)",
       hint: "\u8BF4\u660E\u4E0E\u5907\u6CE8",
+      shape: "note",
       optional: true,
       desc: "\u4E0D\u53C2\u4E0E\u6267\u884C\u7684\u8BF4\u660E\u8282\u70B9\uFF0C\u7528\u6765\u6807\u6CE8\u53E3\u5F84\u3001\u98CE\u9669\u6216\u5F85\u786E\u8BA4\u4E8B\u9879\u3002"
     }
@@ -676,19 +686,59 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-edge-handle{fill:var(--aim-base);stroke:var(--aim-accent);stroke-width:1.6;cursor:grab;pointer-events:all}
 .aimrule-edge-handle:hover{fill:var(--aim-accent-soft)}
 .aimrule-edge-label{font-size:11px;fill:var(--aim-muted);paint-order:stroke;stroke:var(--aim-base);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
-.aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;border-radius:12px;border:.5px solid var(--aim-line);background:var(--aim-layer);
-  box-shadow:0 1px 2px rgba(0,0,0,.12);padding:11px 12px;display:flex;flex-direction:column;gap:3px;cursor:grab;user-select:none;overflow:hidden;transition:box-shadow .12s,border-color .12s}
-.aimrule-node::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;border-radius:0 2px 2px 0;background:var(--node-accent,var(--aim-accent));opacity:.72;pointer-events:none}
+.aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;cursor:grab;user-select:none;overflow:hidden;background:transparent;border:0;transition:filter .12s}
+.aimrule-node::before{display:none}
+.aimrule-node-shape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.aimrule-node-shape .shape-main{fill:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 5%, var(--aim-layer));stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 52%, var(--aim-line));stroke-width:1.1;vector-effect:non-scaling-stroke}
+.aimrule-node-shape .shape-inner{fill:none;stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 42%, var(--aim-line));stroke-width:.9;opacity:.7;vector-effect:non-scaling-stroke}
+.aimrule-node > *:not(.aimrule-node-shape){position:relative;z-index:1}
 .aimrule-node[data-type=start]{--node-accent:var(--aimrule-start)}
 .aimrule-node[data-type=judge]{--node-accent:var(--aimrule-judge)}
 .aimrule-node[data-type=calc]{--node-accent:var(--aimrule-calc)}
 .aimrule-node[data-type=action]{--node-accent:var(--aimrule-action)}
 .aimrule-node[data-type=end]{--node-accent:var(--aimrule-end)}
 .aimrule-node[data-type=module]{--node-accent:var(--aimrule-module)}
-.aimrule-node:hover{border-color:var(--aim-line-strong);box-shadow:0 8px 22px rgba(0,0,0,.16)}
-.aimrule-node[data-selected=true]{border-color:color-mix(in srgb, var(--aim-accent) 70%, var(--aim-line-strong));box-shadow:0 0 0 2px color-mix(in srgb, var(--aim-accent) 22%, transparent),0 8px 22px rgba(0,0,0,.16)}
-.aimrule-node[data-connect-target=true]{border-color:var(--aim-accent);box-shadow:0 0 0 2px var(--aim-accent-soft),0 10px 26px rgba(0,0,0,.20)}
-.aimrule-node[data-module=true]{background:color-mix(in srgb, var(--aim-module) 4%, var(--aim-layer));border-style:dashed}
+.aimrule-node[data-type=database]{--node-accent:var(--aimrule-database)}
+.aimrule-node[data-type=input]{--node-accent:var(--aimrule-input)}
+.aimrule-node[data-type=output]{--node-accent:var(--aimrule-output)}
+.aimrule-node[data-type=manual]{--node-accent:var(--aimrule-manual)}
+.aimrule-node[data-type=manualOutput]{--node-accent:var(--aimrule-manual)}
+.aimrule-node[data-type=preparation]{--node-accent:var(--aimrule-preparation)}
+.aimrule-node[data-type=document]{--node-accent:var(--aimrule-document)}
+.aimrule-node[data-type=delay]{--node-accent:var(--aimrule-delay)}
+.aimrule-node[data-type=connector]{--node-accent:var(--aimrule-connector)}
+.aimrule-node[data-type=note]{--node-accent:var(--aimrule-note)}
+.aimrule-node:hover .shape-main{stroke:var(--aim-line-strong)}
+.aimrule-node[data-selected=true] .shape-main{stroke:var(--aim-accent);stroke-width:2;fill:color-mix(in srgb, var(--aim-accent) 7%, var(--aim-layer))}
+.aimrule-node[data-selected=true] .shape-inner{stroke:var(--aim-accent);opacity:1}
+.aimrule-node[data-connect-target=true] .shape-main{stroke:var(--aim-accent);stroke-width:2}
+.aimrule-node[data-module=true] .shape-main{stroke-dasharray:6 4}
+.aimrule-node[data-shape=stadium]{padding:10px 26px}
+.aimrule-node[data-shape=rectangle]{padding:10px 16px}
+.aimrule-node[data-shape=rounded]{padding:10px 16px}
+.aimrule-node[data-shape=subroutine]{padding:13px 20px}
+.aimrule-node[data-shape=cylinder]{padding:18px 16px 9px}
+.aimrule-node[data-shape=parallelogram]{padding:10px 30px}
+.aimrule-node[data-shape=trapezoid],.aimrule-node[data-shape=trapezoidAlt]{padding:10px 30px}
+.aimrule-node[data-shape=hexagon]{padding:10px 30px}
+.aimrule-node[data-shape=asymmetric]{padding:10px 16px 10px 34px}
+.aimrule-node[data-shape=document]{padding:10px 16px 20px}
+.aimrule-node[data-shape=delay]{padding:10px 28px}
+.aimrule-node[data-shape=note]{padding:10px 24px 10px 16px}
+.aimrule-node[data-shape=diamond]{padding:8px 46px;justify-content:center;text-align:center}
+.aimrule-node[data-shape=diamond] .aimrule-node-glyph,.aimrule-node[data-shape=diamond] .aimrule-node-badge,.aimrule-node[data-shape=diamond] .aimrule-node-src{display:none}
+.aimrule-node[data-shape=diamond] .aimrule-node-head{justify-content:center}
+.aimrule-node[data-shape=diamond] .aimrule-node-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+.aimrule-node[data-shape=diamond] .aimrule-node-line{white-space:normal;text-align:center;font-size:10px;line-height:1.25;max-height:26px;overflow:hidden}
+.aimrule-node[data-shape=circle]{padding:8px 32px;justify-content:center;text-align:center}
+.aimrule-node[data-shape=circle] .aimrule-node-glyph,.aimrule-node[data-shape=circle] .aimrule-node-badge,.aimrule-node[data-shape=circle] .aimrule-node-src{display:none}
+.aimrule-node[data-shape=circle] .aimrule-node-head{justify-content:center}
+.aimrule-node[data-shape=circle] .aimrule-node-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;font-size:12px}
+.aimrule-node[data-shape=doubleCircle]{padding:10px 38px;justify-content:center;text-align:center}
+.aimrule-node[data-shape=doubleCircle] .aimrule-node-glyph,.aimrule-node[data-shape=doubleCircle] .aimrule-node-badge{display:none}
+.aimrule-node[data-shape=doubleCircle] .aimrule-node-head{justify-content:center}
+.aimrule-node[data-shape=doubleCircle] .aimrule-node-src{text-align:center}
+.aimrule-handle{z-index:2}
 .aimrule-node-head{display:flex;align-items:center;gap:8px;min-width:0}
 .aimrule-node-glyph{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:10px;line-height:1;color:var(--node-color,var(--aim-accent));background:color-mix(in srgb, var(--node-color,var(--aim-accent)) 12%, transparent)}
 .aimrule-node-title{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
@@ -1033,9 +1083,9 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     for (const node of childrenOf(state, parentId)) {
       if (node.type === "module") {
         lines.push(`${pad}subgraph ${sanitizeId(node.id)}["${escapeMermaid(nodeLabel(node))}"]`);
-        const inner = mermaidScope(state, node.id, indent + 1);
-        if (inner.length === 0) lines.push(`${pad}  ${sanitizeId(node.id)}_empty["\u7A7A\u6A21\u5757"]`);
-        lines.push(...inner);
+        const inner2 = mermaidScope(state, node.id, indent + 1);
+        if (inner2.length === 0) lines.push(`${pad}  ${sanitizeId(node.id)}_empty["\u7A7A\u6A21\u5757"]`);
+        lines.push(...inner2);
         lines.push(`${pad}end`);
       } else {
         lines.push(`${pad}${sanitizeId(node.id)}${mermaidShape(node)}`);
@@ -1239,8 +1289,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     for (const module of modules) {
       lines.push("");
       lines.push(`FUNCTION ${module.data && module.data.label ? module.data.label : module.id}(input):`);
-      const inner = pseudoLines(state, module.id, 1, /* @__PURE__ */ new Set());
-      lines.push(...inner.length > 0 ? inner : ["  // \u7A7A\u6A21\u5757"]);
+      const inner2 = pseudoLines(state, module.id, 1, /* @__PURE__ */ new Set());
+      lines.push(...inner2.length > 0 ? inner2 : ["  // \u7A7A\u6A21\u5757"]);
     }
     lines.push("");
     return lines.join("\n");
@@ -1890,6 +1940,99 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     return cases;
   }
 
+  // src/shapes.js
+  var main = (tag, attrs) => ({ tag, className: "shape-main", attrs });
+  var inner = (tag, attrs) => ({ tag, className: "shape-inner", attrs });
+  function nodeShapeParts(shape, w, h2) {
+    const width = Number(w) || 240;
+    const height = Number(h2) || 88;
+    switch (shape) {
+      case "stadium":
+        return [main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: (height - 2) / 2 })];
+      case "subroutine":
+        return [
+          main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: 8 }),
+          inner("rect", { x: 8, y: 8, width: width - 16, height: height - 16, rx: 5 })
+        ];
+      case "cylinder": {
+        const ry = Math.min(14, height * 0.16);
+        return [
+          main("path", {
+            d: `M1,${ry} A${width / 2},${ry} 0 0 0 ${width - 1},${ry} L${width - 1},${height - ry} A${width / 2},${ry} 0 0 1 1,${height - ry} Z`
+          }),
+          main("ellipse", { cx: width / 2, cy: ry, rx: (width - 2) / 2, ry })
+        ];
+      }
+      case "circle":
+        return [main("ellipse", { cx: width / 2, cy: height / 2, rx: (width - 2) / 2, ry: (height - 2) / 2 })];
+      case "doubleCircle":
+        return [
+          main("ellipse", { cx: width / 2, cy: height / 2, rx: (width - 2) / 2, ry: (height - 2) / 2 }),
+          inner("ellipse", { cx: width / 2, cy: height / 2, rx: width * 0.36, ry: height * 0.36 })
+        ];
+      case "diamond":
+        return [main("polygon", { points: `${width / 2},1 ${width - 1},${height / 2} ${width / 2},${height - 1} 1,${height / 2}` })];
+      case "hexagon":
+        return [
+          main("polygon", {
+            points: `${width * 0.18},1 ${width * 0.82},1 ${width - 1},${height / 2} ${width * 0.82},${height - 1} ${width * 0.18},${height - 1} 1,${height / 2}`
+          })
+        ];
+      case "parallelogram":
+        return [
+          main("polygon", {
+            points: `${width * 0.2},1 ${width - 1},1 ${width * 0.8},${height - 1} 1,${height - 1}`
+          })
+        ];
+      case "parallelogramAlt":
+        return [
+          main("polygon", {
+            points: `1,1 ${width * 0.8},1 ${width - 1},${height - 1} ${width * 0.2},${height - 1}`
+          })
+        ];
+      case "trapezoid":
+        return [
+          main("polygon", {
+            points: `${width * 0.2},1 ${width * 0.8},1 ${width - 1},${height - 1} 1,${height - 1}`
+          })
+        ];
+      case "trapezoidAlt":
+        return [
+          main("polygon", {
+            points: `1,1 ${width - 1},1 ${width * 0.8},${height - 1} ${width * 0.2},${height - 1}`
+          })
+        ];
+      case "asymmetric":
+        return [
+          main("polygon", {
+            points: `1,${height / 2} ${width * 0.2},1 ${width - 1},1 ${width - 1},${height - 1} ${width * 0.2},${height - 1}`
+          })
+        ];
+      case "document":
+        return [
+          main("path", {
+            d: `M1,1 H${width - 1} V${height - 20} C${width * 0.82},${height - 6} ${width * 0.62},${height - 32} ${width * 0.5},${height - 16} C${width * 0.36},${height - 2} ${width * 0.18},${height - 30} 1,${height - 16} Z`
+          })
+        ];
+      case "delay":
+        return [
+          main("path", {
+            d: `M1,1 H${width - height / 2} A${(height - 2) / 2},${(height - 2) / 2} 0 0 1 ${width - height / 2},${height - 1} H1 Z`
+          })
+        ];
+      case "note":
+        return [
+          main("path", { d: `M1,1 H${width - 24} L${width - 1},24 V${height - 1} H1 Z` }),
+          inner("path", { d: `M${width - 24},1 V24 H${width - 1}` })
+        ];
+      case "rectangle":
+        return [main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: 4 })];
+      case "rounded":
+      default:
+        return [main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: 16 })];
+    }
+  }
+
   // src/components.jsx
   function AimRuleIcon({ size = 16 }) {
     return h(
@@ -1928,12 +2071,26 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
         "data-connect-target": Boolean(connectTarget),
         "data-module": node.type === "module",
         "data-type": node.type,
+        "data-shape": meta.shape || "rounded",
         style: { left: posOf(node).x, top: posOf(node).y },
         onMouseDown,
         onDoubleClick,
         onMouseUp: (event) => onConnectEnd(event, node.id),
         title: node.type === "module" ? "\u53CC\u51FB\u8FDB\u5165\u6A21\u5757\u5185\u90E8" : `${meta.label}\uFF1A${data.label || node.id}`
       },
+      h(
+        "svg",
+        {
+          className: "aimrule-node-shape",
+          viewBox: `0 0 ${NODE_W} ${NODE_H}`,
+          preserveAspectRatio: "none",
+          "aria-hidden": true,
+          focusable: "false"
+        },
+        ...nodeShapeParts(meta.shape || "rounded", NODE_W, NODE_H).map(
+          (part, index) => h(part.tag, { key: index, ...part.attrs, className: part.className })
+        )
+      ),
       h(
         "div",
         { className: "aimrule-node-head" },

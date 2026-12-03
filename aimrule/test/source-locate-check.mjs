@@ -7,7 +7,8 @@
 
 import assert from 'node:assert/strict'
 import { lineAt, locateNodeSources, normalizeSourcePath, resolveQuoteLine } from '../host/source-locate.js'
-import { applySourceLocations, edgeHandlePoint, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
+import { TYPE_META, applySourceLocations, edgeHandlePoint, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
+import { nodeShapeParts } from '../src/shapes.js'
 
 assert.equal(lineAt('a\nb\nc', 4), 3)
 assert.equal(normalizeSourcePath('./src\\a.ts'), 'src/a.ts')
@@ -70,3 +71,10 @@ console.log('PASS quotes re-anchor a shifted line and fall back to the stored li
 const loopHandle = edgeHandlePoint({ x: 100, y: 100 }, { x: 0, y: 300 })
 assert.deepEqual(loopHandle, { x: 170, y: 169 })
 console.log('PASS loop-back edge labels sit on the drawn curve')
+assert.ok(Object.values(TYPE_META).every((meta) => typeof meta.shape === 'string' && meta.shape.length > 0))
+const diamondParts = nodeShapeParts('diamond', 240, 88)
+const cylinderParts = nodeShapeParts('cylinder', 240, 88)
+assert.equal(diamondParts[0].tag, 'polygon')
+assert.ok(cylinderParts.some((part) => part.tag === 'ellipse'))
+assert.ok(cylinderParts.some((part) => part.tag === 'path'))
+console.log('PASS every node type declares a non-empty dsh-flow shape')
