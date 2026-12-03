@@ -223,11 +223,14 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-edge[data-selected=true]{stroke:var(--aim-accent);stroke-width:2.4}
 .aimrule-edge-handle{fill:var(--aim-base);stroke:var(--aim-accent);stroke-width:1.6;cursor:grab;pointer-events:all}
 .aimrule-edge-handle:hover{fill:var(--aim-accent-soft)}
+.aimrule-shape-thumb{flex:none;display:block;overflow:visible}
+.aimrule-shape-thumb .shape-main{fill:color-mix(in srgb,var(--node-accent,var(--aim-accent)) 10%,transparent);stroke:var(--node-accent,var(--aim-accent));stroke-width:1.2;vector-effect:non-scaling-stroke}
+.aimrule-shape-thumb .shape-inner{fill:none;stroke:color-mix(in srgb,var(--node-accent,var(--aim-accent)) 60%,var(--aim-line));stroke-width:1;vector-effect:non-scaling-stroke}
 .aimrule-edge-label{font-size:11px;fill:var(--aim-muted);paint-order:stroke;stroke:var(--aim-base);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
-.aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;cursor:grab;user-select:none;overflow:hidden;background:transparent;border:0;transition:filter .12s}
+.aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;cursor:grab;user-select:none;overflow:visible;background:transparent;border:0}
 .aimrule-node::before{display:none}
-.aimrule-node-shape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.aimrule-node-shape .shape-main{fill:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 5%, var(--aim-layer));stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 52%, var(--aim-line));stroke-width:1.1;vector-effect:non-scaling-stroke}
+.aimrule-node-shape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.10));transition:filter .12s}
+.aimrule-node-shape .shape-main{fill:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 8%, var(--aim-layer));stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 60%, var(--aim-line));stroke-width:1.25;vector-effect:non-scaling-stroke}
 .aimrule-node-shape .shape-inner{fill:none;stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 42%, var(--aim-line));stroke-width:.9;opacity:.7;vector-effect:non-scaling-stroke}
 .aimrule-node > *:not(.aimrule-node-shape){position:relative;z-index:1}
 .aimrule-node[data-type=start]{--node-accent:var(--aimrule-start)}
@@ -246,9 +249,11 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-node[data-type=delay]{--node-accent:var(--aimrule-delay)}
 .aimrule-node[data-type=connector]{--node-accent:var(--aimrule-connector)}
 .aimrule-node[data-type=note]{--node-accent:var(--aimrule-note)}
-.aimrule-node:hover .shape-main{stroke:var(--aim-line-strong)}
+.aimrule-node:hover .aimrule-node-shape{filter:drop-shadow(0 5px 12px rgba(0,0,0,.14))}
+.aimrule-node:hover .shape-main{stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 72%, var(--aim-line-strong))}
 .aimrule-node[data-selected=true] .shape-main{stroke:var(--aim-accent);stroke-width:2;fill:color-mix(in srgb, var(--aim-accent) 7%, var(--aim-layer))}
 .aimrule-node[data-selected=true] .shape-inner{stroke:var(--aim-accent);opacity:1}
+.aimrule-node[data-selected=true] .aimrule-node-shape{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--aim-accent) 25%,transparent)) drop-shadow(0 6px 16px rgba(0,0,0,.16))}
 .aimrule-node[data-connect-target=true] .shape-main{stroke:var(--aim-accent);stroke-width:2}
 .aimrule-node[data-module=true] .shape-main{stroke-dasharray:6 4}
 .aimrule-node[data-shape=stadium]{padding:10px 26px}
@@ -420,6 +425,8 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-type-row[data-enabled=true]{border-color:var(--aim-accent);background:var(--aim-accent-soft)}
 .aimrule-type-row input{margin:3px 0 0;flex:none}
 .aimrule-type-row .aimrule-dot{margin-top:5px;flex:none}
+.aimrule-add-item .aimrule-shape-thumb{flex:none}
+.aimrule-type-row .aimrule-shape-thumb{margin-top:1px}
 .aimrule-type-static{cursor:default;background:color-mix(in srgb, var(--aim-base) 55%, transparent)}
 .aimrule-type-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .aimrule-type-text b{font-size:12px;font-weight:600;color:var(--aim-text)}

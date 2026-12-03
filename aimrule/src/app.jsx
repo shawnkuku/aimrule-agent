@@ -3,7 +3,7 @@ import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
 import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, edgeHandlePoint, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
 import { CSS } from './styles.js'
-import { AimRuleIcon, NodeCard, ProjectPicker } from './components.jsx'
+import { AimRuleIcon, NodeCard, NodeShapeThumb, ProjectPicker } from './components.jsx'
 
 /* ------------------------------------------------------------------ utils */
 
@@ -2840,7 +2840,7 @@ export default function AimRulePage(props) {
                         setAddMenu(false)
                       },
                     },
-                    h('span', { className: 'aimrule-dot', style: { background: TYPE_META[type].color } }),
+                    h(NodeShapeThumb, { shape: TYPE_META[type].shape, color: TYPE_META[type].color }),
                     h(
                       'div',
                       { className: 'aimrule-add-item-text' },
@@ -3436,7 +3436,7 @@ export default function AimRulePage(props) {
                       setCanvasMenu(null)
                     },
                   },
-                  h('span', { className: 'aimrule-dot', style: { background: TYPE_META[type].color } }),
+                  h(NodeShapeThumb, { shape: TYPE_META[type].shape, color: TYPE_META[type].color, width: 30, height: 15 }),
                   h('span', null, TYPE_META[type].label),
                 ),
               ),
@@ -4017,7 +4017,7 @@ export default function AimRulePage(props) {
                   return h(
                     'div',
                     { key: type, className: 'aimrule-type-row aimrule-type-static' },
-                    h('span', { className: 'aimrule-dot', style: { background: meta.color } }),
+                    h(NodeShapeThumb, { shape: meta.shape, color: meta.color }),
                     h(
                       'div',
                       { className: 'aimrule-type-text' },
@@ -4043,7 +4043,7 @@ export default function AimRulePage(props) {
                       checked: active,
                       onChange: () => toggleExtraType(type),
                     }),
-                    h('span', { className: 'aimrule-dot', style: { background: meta.color } }),
+                    h(NodeShapeThumb, { shape: meta.shape, color: meta.color }),
                     h(
                       'div',
                       { className: 'aimrule-type-text' },
@@ -4562,7 +4562,7 @@ export default function AimRulePage(props) {
                     h(
                       'div',
                       { key: type, className: 'aimrule-legend-row' },
-                      h('span', { className: 'aimrule-legend-dot', style: { background: TYPE_META[type].color } }),
+                      h(NodeShapeThumb, { shape: TYPE_META[type].shape, color: TYPE_META[type].color, width: 28, height: 14 }),
                       h('span', null, `${TYPE_META[type].label} · ${TYPE_META[type].hint}`),
                     ),
                   ),

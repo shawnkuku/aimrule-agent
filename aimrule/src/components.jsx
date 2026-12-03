@@ -108,6 +108,24 @@ export function NodeCard({ node, selected, connectTarget, childCount, onMouseDow
   )
 }
 
+export function NodeShapeThumb({ shape, color, width = 38, height = 19 }) {
+  return h(
+    'svg',
+    {
+      className: 'aimrule-shape-thumb',
+      width,
+      height,
+      viewBox: `0 0 ${width} ${height}`,
+      'aria-hidden': true,
+      focusable: 'false',
+      style: { '--node-accent': color || 'var(--aim-accent)' },
+    },
+    ...nodeShapeParts(shape || 'rounded', width, height).map((part, index) =>
+      h(part.tag, { key: index, ...part.attrs, className: part.className }),
+    ),
+  )
+}
+
 export function ProjectPicker({ useWorkspaces, useSessions, value, onChange }) {
   const items = useWorkspaces((snapshot) => snapshot.items)
   const byId = useSessions((snapshot) => snapshot.byId)
