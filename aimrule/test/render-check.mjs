@@ -580,6 +580,29 @@ const reanchored =
   locatePayloads[0].project === '/tmp/proj'
 console.log(`${reanchored ? 'PASS' : 'FAIL'} locate re-anchors a moved quote before opening the preview`)
 if (!reanchored) failed += 1
+
+const strictClient = new Proxy(
+  {},
+  {
+    get(_target, property) {
+      if (property === 'get') {
+        return (service) =>
+          service === 'sidebarRight'
+            ? { openResource() {}, active: () => null }
+            : undefined
+      }
+      throw new Error(`cannot get property "${String(property)}" without inject`)
+    },
+  },
+)
+let strictLocateOk = true
+try {
+  await tabApi.openSourceInSidebar(strictClient, 'sess-1', { file: 'src/policy.ts', line: 12 })
+} catch {
+  strictLocateOk = false
+}
+console.log(`${strictLocateOk ? 'PASS' : 'FAIL'} locate reads optional services through ctx.get, not properties`)
+if (!strictLocateOk) failed += 1
 const invokedCommands = []
 const navigatorClient = {
   get(service) {

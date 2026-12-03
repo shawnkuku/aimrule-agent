@@ -6357,7 +6357,7 @@ ${content}`).join("");
     return h("span", { className: "aimrule-tab-title" }, h(AimRuleIcon, { size: 14 }), h("span", null, title));
   }
   async function openSourceInSidebar(client, sessionId, locator, project) {
-    const sidebar = client && (client.sidebarRight || (typeof client.get === "function" ? client.get("sidebarRight") : null));
+    const sidebar = client && typeof client.get === "function" ? client.get("sidebarRight") : null;
     if (!sidebar || typeof sidebar.openResource !== "function") throw new Error("Harness \u4FA7\u680F\u6587\u4EF6\u9884\u89C8\u4E0D\u53EF\u7528");
     const file = String(locator && locator.file || "").trim();
     if (!file) throw new Error("\u6CA1\u6709\u53EF\u6253\u5F00\u7684\u6587\u4EF6\u8DEF\u5F84");
@@ -6377,7 +6377,7 @@ ${content}`).join("");
     }
     const address = workspaceFileAddress(sessionId, file);
     sidebar.openResource(address, { params: { line } });
-    const shortcuts = client && (client.shortcuts || (typeof client.get === "function" ? client.get("shortcuts") : null));
+    const shortcuts = client && typeof client.get === "function" ? client.get("shortcuts") : null;
     if (!shortcuts || typeof shortcuts.invoke !== "function") return;
     setTimeout(() => {
       try {

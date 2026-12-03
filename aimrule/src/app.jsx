@@ -4675,7 +4675,7 @@ function AimRuleTabTitle(props) {
 
 /** Open a workspace file at its recorded line through the right Sidebar. */
 export async function openSourceInSidebar(client, sessionId, locator, project) {
-  const sidebar = client && (client.sidebarRight || (typeof client.get === 'function' ? client.get('sidebarRight') : null))
+  const sidebar = client && typeof client.get === 'function' ? client.get('sidebarRight') : null
   if (!sidebar || typeof sidebar.openResource !== 'function') throw new Error('Harness 侧栏文件预览不可用')
   const file = String((locator && locator.file) || '').trim()
   if (!file) throw new Error('没有可打开的文件路径')
@@ -4701,7 +4701,7 @@ export async function openSourceInSidebar(client, sessionId, locator, project) {
   // The file preview mounts a navigator beside itself. Run the Sidebar's own
   // workspace-files command once that preview is the active tab, which reveals
   // the navigator, expands the file's ancestors, and marks the row.
-  const shortcuts = client && (client.shortcuts || (typeof client.get === 'function' ? client.get('shortcuts') : null))
+  const shortcuts = client && typeof client.get === 'function' ? client.get('shortcuts') : null
   if (!shortcuts || typeof shortcuts.invoke !== 'function') return
   setTimeout(() => {
     try {
