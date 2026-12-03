@@ -1,4 +1,4 @@
-import { h, useState, useEffect, useRef, useMemo } from './react.js'
+import { h, useState, useEffect, useRef, useMemo, getReact } from './react.js'
 import { NODE_W, NODE_H, TYPE_META, posOf, baseName, sourceLocationOf } from './flow-model.js'
 import { nodeShapeParts } from './shapes.js'
 
@@ -27,7 +27,31 @@ export function AimRuleIcon({ size = 16 }) {
   )
 }
 
-export function NodeCard({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd, onOpenSource }) {
+let MemoNodeCard = null
+
+function nodeCardEqual(prev, next) {
+  return (
+    prev.node === next.node &&
+    prev.selected === next.selected &&
+    prev.connectTarget === next.connectTarget &&
+    prev.childCount === next.childCount &&
+    prev.onConnectStart === next.onConnectStart &&
+    prev.onConnectEnd === next.onConnectEnd &&
+    prev.onOpenSource === next.onOpenSource
+  )
+}
+
+/**
+ * A node only repaints when its own data, selection, or connection state
+ * changes. The inline mousedown/double-click closures are ignored by the
+ * comparator because they close over the same node object and stable handlers.
+ */
+export function NodeCard(props) {
+  if (MemoNodeCard === null) MemoNodeCard = getReact().memo(NodeCardView, nodeCardEqual)
+  return h(MemoNodeCard, props)
+}
+
+function NodeCardView({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd, onOpenSource }) {
   const meta = TYPE_META[node.type] || TYPE_META.action
   const data = node.data || {}
   const location = sourceLocationOf(node)

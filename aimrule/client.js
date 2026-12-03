@@ -518,7 +518,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-crumb{font:inherit;font-size:12px;border:0;background:transparent;color:var(--aim-muted);padding:3px 6px;border-radius:6px;cursor:pointer;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .aimrule-crumb:hover{background:var(--aim-hover);color:var(--aim-text)}
 .aimrule-crumb[data-current=true]{color:var(--aim-text);font-weight:600}
-.aimrule-canvas-crumbs{position:absolute;left:14px;top:12px;z-index:6;display:flex;align-items:center;gap:1px;padding:2px;border:.5px solid var(--aim-line);border-radius:999px;background:color-mix(in srgb, var(--aim-layer) 90%, transparent);backdrop-filter:blur(12px);box-shadow:0 6px 18px rgba(0,0,0,.10);max-width:calc(100% - 28px);overflow:auto}
+.aimrule-canvas-crumbs{position:absolute;left:14px;top:12px;z-index:6;display:flex;align-items:center;gap:1px;padding:2px;border:.5px solid var(--aim-line);border-radius:999px;background:color-mix(in srgb, var(--aim-layer) 97%, transparent);box-shadow:0 6px 18px rgba(0,0,0,.10);max-width:calc(100% - 28px);overflow:auto}
 .aimrule-crumb-home{height:24px;padding:0 9px;border:0;border-radius:999px;background:var(--aim-accent-soft);color:var(--aim-accent);font:inherit;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none}
 .aimrule-crumb-home:hover{background:color-mix(in srgb, var(--aim-accent) 20%, transparent)}
 .aimrule-canvas-crumbs .aimrule-crumb{height:24px;padding:0 7px;font-size:11px;border-radius:999px;max-width:180px;overflow:hidden;text-overflow:ellipsis}
@@ -708,7 +708,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-edge-label{font-size:11px;fill:var(--aim-muted);paint-order:stroke;stroke:var(--aim-base);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .aimrule-node{position:absolute;width:${NODE_W}px;height:${NODE_H}px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;cursor:grab;user-select:none;overflow:visible;background:transparent;border:0}
 .aimrule-node::before{display:none}
-.aimrule-node-shape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.10));transition:filter .12s}
+.aimrule-node-shape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .aimrule-node-shape .shape-main{fill:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 8%, var(--aim-layer));stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 60%, var(--aim-line));stroke-width:1.25;vector-effect:non-scaling-stroke}
 .aimrule-node-shape .shape-inner{fill:none;stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 42%, var(--aim-line));stroke-width:.9;opacity:.7;vector-effect:non-scaling-stroke}
 .aimrule-node > *:not(.aimrule-node-shape){position:relative;z-index:1}
@@ -728,11 +728,9 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-node[data-type=delay]{--node-accent:var(--aimrule-delay)}
 .aimrule-node[data-type=connector]{--node-accent:var(--aimrule-connector)}
 .aimrule-node[data-type=note]{--node-accent:var(--aimrule-note)}
-.aimrule-node:hover .aimrule-node-shape{filter:drop-shadow(0 5px 12px rgba(0,0,0,.14))}
 .aimrule-node:hover .shape-main{stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 72%, var(--aim-line-strong))}
 .aimrule-node[data-selected=true] .shape-main{stroke:var(--aim-accent);stroke-width:2;fill:color-mix(in srgb, var(--aim-accent) 7%, var(--aim-layer))}
 .aimrule-node[data-selected=true] .shape-inner{stroke:var(--aim-accent);opacity:1}
-.aimrule-node[data-selected=true] .aimrule-node-shape{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--aim-accent) 25%,transparent)) drop-shadow(0 6px 16px rgba(0,0,0,.16))}
 .aimrule-node[data-connect-target=true] .shape-main{stroke:var(--aim-accent);stroke-width:2}
 .aimrule-node[data-module=true] .shape-main{stroke-dasharray:6 4}
 .aimrule-node[data-shape=stadium]{padding:10px 26px}
@@ -776,7 +774,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-handle[data-side=out]{right:-6px}
 .aimrule-handle:hover{border-color:var(--aim-accent);background:var(--aim-accent)}
 .aimrule-marquee{position:absolute;border:1px solid var(--aim-accent);background:color-mix(in srgb, var(--aim-accent) 12%, transparent);pointer-events:none;border-radius:2px}
-.aimrule-canvas-bar{position:absolute;left:14px;top:14px;z-index:6;display:flex;align-items:center;gap:2px;padding:4px;border:.5px solid var(--aim-line);border-radius:12px;background:color-mix(in srgb, var(--aim-layer) 80%, transparent);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.12);opacity:.75;transition:opacity .16s}
+.aimrule-canvas-bar{position:absolute;left:14px;top:14px;z-index:6;display:flex;align-items:center;gap:2px;padding:4px;border:.5px solid var(--aim-line);border-radius:12px;background:color-mix(in srgb, var(--aim-layer) 96%, transparent);box-shadow:0 8px 24px rgba(0,0,0,.12);opacity:.9;transition:opacity .16s}
 .aimrule-canvas-bar:hover,.aimrule-canvas-bar:focus-within{opacity:1}
 .aimrule-canvas-bar .aimrule-btn{width:30px;height:30px;padding:0;justify-content:center;border-color:transparent;background:transparent;color:var(--aim-muted);font-size:13px}
 .aimrule-canvas-bar .aimrule-btn:hover{background:var(--aim-hover);color:var(--aim-text)}
@@ -800,7 +798,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-new-flow-menu{width:100%;height:32px;margin-top:2px;font-weight:600}
 
 .aimrule-dot{width:7px;height:7px;border-radius:2px;flex:none;background:var(--aim-muted)}
-.aimrule-zoom{position:absolute;right:14px;bottom:14px;display:flex;align-items:center;gap:2px;z-index:6;padding:4px;border-radius:12px;border:.5px solid var(--aim-line);background:color-mix(in srgb, var(--aim-layer) 80%, transparent);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.10)}
+.aimrule-zoom{position:absolute;right:14px;bottom:14px;display:flex;align-items:center;gap:2px;z-index:6;padding:4px;border-radius:12px;border:.5px solid var(--aim-line);background:color-mix(in srgb, var(--aim-layer) 96%, transparent);box-shadow:0 8px 24px rgba(0,0,0,.10)}
 .aimrule-zoom .aimrule-btn{width:28px;height:28px;padding:0;border-color:transparent;background:transparent;color:var(--aim-muted)}
 .aimrule-zoom .aimrule-btn:hover{color:var(--aim-text);background:var(--aim-hover)}
 .aimrule-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none}
@@ -858,7 +856,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-panel-section:last-child{border-bottom:none}
 .aimrule-panel-section h3{font-size:11px;letter-spacing:.02em;color:var(--aim-muted);margin:0;font-weight:600}
 .aimrule-inspector{width:336px;flex:none;border-left:.5px solid var(--aim-line);background:var(--aim-base);display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.aimrule-inspector-head{flex:none;display:flex;align-items:center;gap:8px;height:50px;padding:0 14px;border-bottom:.5px solid var(--aim-line);background:color-mix(in srgb, var(--aim-base) 94%, transparent);backdrop-filter:blur(12px)}
+.aimrule-inspector-head{flex:none;display:flex;align-items:center;gap:8px;height:50px;padding:0 14px;border-bottom:.5px solid var(--aim-line);background:color-mix(in srgb, var(--aim-base) 97%, transparent)}
 .aimrule-inspector-head h3{font-size:13px;font-weight:600;margin:0;flex:1}
 .aimrule-inspector-glyph{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:600}
 .aimrule-inspector-title{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
@@ -2082,7 +2080,15 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
       h("circle", { cx: 19.4, cy: 17.5, r: 1.2, fill: "currentColor", stroke: "none" })
     );
   }
-  function NodeCard({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd, onOpenSource }) {
+  var MemoNodeCard = null;
+  function nodeCardEqual(prev, next) {
+    return prev.node === next.node && prev.selected === next.selected && prev.connectTarget === next.connectTarget && prev.childCount === next.childCount && prev.onConnectStart === next.onConnectStart && prev.onConnectEnd === next.onConnectEnd && prev.onOpenSource === next.onOpenSource;
+  }
+  function NodeCard(props) {
+    if (MemoNodeCard === null) MemoNodeCard = getReact().memo(NodeCardView, nodeCardEqual);
+    return h(MemoNodeCard, props);
+  }
+  function NodeCardView({ node, selected, connectTarget, childCount, onMouseDown, onDoubleClick, onConnectStart, onConnectEnd, onOpenSource }) {
     const meta = TYPE_META[node.type] || TYPE_META.action;
     const data = node.data || {};
     const location = sourceLocationOf(node);
@@ -3418,6 +3424,20 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           y: Number(edge.bend && edge.bend.y) || 0
         };
         let moved = false;
+        let pendingBend = null;
+        let frame = 0;
+        const flush = () => {
+          frame = 0;
+          if (!pendingBend) return;
+          const bend = pendingBend;
+          pendingBend = null;
+          const live = docRef.current;
+          if (!live) return;
+          applyDoc(
+            { ...live, edges: live.edges.map((item) => item.id === edge.id ? { ...item, bend } : item) },
+            { history: false }
+          );
+        };
         pushHistoryOnce();
         const onMove = (moveEvent) => {
           const point = toWorld(moveEvent.clientX, moveEvent.clientY);
@@ -3425,20 +3445,18 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           const dy = point.y - start.y;
           if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return;
           moved = true;
-          const live = docRef.current;
-          if (!live) return;
-          const bend = {
+          pendingBend = {
             x: Math.round((base.x + dx / 0.75) * 10) / 10,
             y: Math.round((base.y + dy / 0.75) * 10) / 10
           };
-          applyDoc(
-            { ...live, edges: live.edges.map((item) => item.id === edge.id ? { ...item, bend } : item) },
-            { history: false }
-          );
+          if (!frame) frame = requestFrame(flush);
         };
         const onUp = () => {
           window.removeEventListener("mousemove", onMove);
           window.removeEventListener("mouseup", onUp);
+          if (frame) cancelFrame(frame);
+          frame = 0;
+          flush();
           if (!moved) {
             const previous = pastRef.current.pop();
             if (previous) futureRef.current = [];
@@ -3498,15 +3516,27 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           stopEdgeScroll();
           interactionRef.current = { type: "pan" };
           setPanning(true);
-          const onMove2 = (moveEvent) => {
-            if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 2) moved = true;
-            const next = { ...origin, x: origin.x + (moveEvent.clientX - startX), y: origin.y + (moveEvent.clientY - startY) };
+          let pendingView = null;
+          let frame2 = 0;
+          const flush2 = () => {
+            frame2 = 0;
+            if (!pendingView) return;
+            const next = pendingView;
+            pendingView = null;
             viewRef.current = next;
             setView(next);
+          };
+          const onMove2 = (moveEvent) => {
+            if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 2) moved = true;
+            pendingView = { ...origin, x: origin.x + (moveEvent.clientX - startX), y: origin.y + (moveEvent.clientY - startY) };
+            if (!frame2) frame2 = requestFrame(flush2);
           };
           const onUp2 = () => {
             interactionRef.current = null;
             setPanning(false);
+            if (frame2) cancelFrame(frame2);
+            frame2 = 0;
+            flush2();
             if (clearOnClick && !moved) {
               setSelection([]);
               selectionRef.current = [];
@@ -3574,10 +3604,39 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
           selectionRef.current = merged;
           setSelection(merged);
         };
-        interactionRef.current = { type: "marquee", tick: () => compute(last.clientX, last.clientY) };
-        const onMove = (moveEvent) => compute(moveEvent.clientX, moveEvent.clientY);
+        let pendingPoint = null;
+        let frame = 0;
+        const flush = () => {
+          frame = 0;
+          if (!pendingPoint) return;
+          const point = pendingPoint;
+          pendingPoint = null;
+          compute(point.x, point.y);
+        };
+        const schedule = (clientX, clientY) => {
+          last = { clientX, clientY };
+          edgePointerRef.current = last;
+          pendingPoint = { x: clientX, y: clientY };
+          if (!frame) frame = requestFrame(flush);
+        };
+        interactionRef.current = {
+          type: "marquee",
+          tick: () => {
+            if (pendingPoint) {
+              const point = pendingPoint;
+              pendingPoint = null;
+              compute(point.x, point.y);
+            } else {
+              compute(last.clientX, last.clientY);
+            }
+          }
+        };
+        const onMove = (moveEvent) => schedule(moveEvent.clientX, moveEvent.clientY);
         const onUp = () => {
           interactionRef.current = null;
+          if (frame) cancelFrame(frame);
+          frame = 0;
+          flush();
           setMarquee(null);
           stopEdgeScroll();
           window.removeEventListener("mousemove", onMove);

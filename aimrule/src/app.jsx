@@ -1305,6 +1305,20 @@ export default function AimRulePage(props) {
         y: Number(edge.bend && edge.bend.y) || 0,
       }
       let moved = false
+      let pendingBend = null
+      let frame = 0
+      const flush = () => {
+        frame = 0
+        if (!pendingBend) return
+        const bend = pendingBend
+        pendingBend = null
+        const live = docRef.current
+        if (!live) return
+        applyDoc(
+          { ...live, edges: live.edges.map((item) => (item.id === edge.id ? { ...item, bend } : item)) },
+          { history: false },
+        )
+      }
       pushHistoryOnce()
       const onMove = (moveEvent) => {
         const point = toWorld(moveEvent.clientX, moveEvent.clientY)
@@ -1312,22 +1326,20 @@ export default function AimRulePage(props) {
         const dy = point.y - start.y
         if (!moved && Math.abs(dx) + Math.abs(dy) < 2) return
         moved = true
-        const live = docRef.current
-        if (!live) return
         // Both cubic control points move by the bend; the t=0.5 handle
         // moves by 0.75 of it, so divide to keep the handle under the pointer.
-        const bend = {
+        pendingBend = {
           x: Math.round((base.x + dx / 0.75) * 10) / 10,
           y: Math.round((base.y + dy / 0.75) * 10) / 10,
         }
-        applyDoc(
-          { ...live, edges: live.edges.map((item) => (item.id === edge.id ? { ...item, bend } : item)) },
-          { history: false },
-        )
+        if (!frame) frame = requestFrame(flush)
       }
       const onUp = () => {
         window.removeEventListener('mousemove', onMove)
         window.removeEventListener('mouseup', onUp)
+        if (frame) cancelFrame(frame)
+        frame = 0
+        flush()
         if (!moved) {
           const previous = pastRef.current.pop()
           if (previous) futureRef.current = []
@@ -1400,15 +1412,27 @@ export default function AimRulePage(props) {
         stopEdgeScroll()
         interactionRef.current = { type: 'pan' }
         setPanning(true)
-        const onMove = (moveEvent) => {
-          if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 2) moved = true
-          const next = { ...origin, x: origin.x + (moveEvent.clientX - startX), y: origin.y + (moveEvent.clientY - startY) }
+        let pendingView = null
+        let frame = 0
+        const flush = () => {
+          frame = 0
+          if (!pendingView) return
+          const next = pendingView
+          pendingView = null
           viewRef.current = next
           setView(next)
+        }
+        const onMove = (moveEvent) => {
+          if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) > 2) moved = true
+          pendingView = { ...origin, x: origin.x + (moveEvent.clientX - startX), y: origin.y + (moveEvent.clientY - startY) }
+          if (!frame) frame = requestFrame(flush)
         }
         const onUp = () => {
           interactionRef.current = null
           setPanning(false)
+          if (frame) cancelFrame(frame)
+          frame = 0
+          flush()
           if (clearOnClick && !moved) {
             setSelection([])
             selectionRef.current = []
@@ -1480,10 +1504,39 @@ export default function AimRulePage(props) {
         selectionRef.current = merged
         setSelection(merged)
       }
-      interactionRef.current = { type: 'marquee', tick: () => compute(last.clientX, last.clientY) }
-      const onMove = (moveEvent) => compute(moveEvent.clientX, moveEvent.clientY)
+      let pendingPoint = null
+      let frame = 0
+      const flush = () => {
+        frame = 0
+        if (!pendingPoint) return
+        const point = pendingPoint
+        pendingPoint = null
+        compute(point.x, point.y)
+      }
+      const schedule = (clientX, clientY) => {
+        last = { clientX, clientY }
+        edgePointerRef.current = last
+        pendingPoint = { x: clientX, y: clientY }
+        if (!frame) frame = requestFrame(flush)
+      }
+      interactionRef.current = {
+        type: 'marquee',
+        tick: () => {
+          if (pendingPoint) {
+            const point = pendingPoint
+            pendingPoint = null
+            compute(point.x, point.y)
+          } else {
+            compute(last.clientX, last.clientY)
+          }
+        },
+      }
+      const onMove = (moveEvent) => schedule(moveEvent.clientX, moveEvent.clientY)
       const onUp = () => {
         interactionRef.current = null
+        if (frame) cancelFrame(frame)
+        frame = 0
+        flush()
         setMarquee(null)
         stopEdgeScroll()
         window.removeEventListener('mousemove', onMove)
