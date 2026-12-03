@@ -1,7 +1,7 @@
 import { h, useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, edgeHandlePoint, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, edgeHandlePoint, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceRefLineForFile, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, NodeShapeThumb, ProjectPicker } from './components.jsx'
 
@@ -4681,8 +4681,11 @@ export async function openSourceInSidebar(client, sessionId, locator, project) {
   if (!file) throw new Error('没有可打开的文件路径')
   let line = Number(locator && locator.line) > 0 ? Math.floor(Number(locator.line)) : 1
   const quote = String((locator && locator.quote) || '').trim()
-  if (quote && project) {
-    // Line numbers are hints. Re-anchor against the quote before opening so a
+  // If the node lost its numeric line, the sourceRef path:line is the fallback.
+  const quoted = quote ? sourceRefLineForFile(quote, file) : null
+  if (line <= 1 && quoted && quoted.line > 0) line = quoted.line
+  if (quote && project && !quoted) {
+    // Line numbers are hints. Re-anchor code quotes before opening so a
     // reformat or insertion above the target still lands on the right code.
     try {
       const response = await fetch('/aimrule/api/locate', {
@@ -4697,21 +4700,10 @@ export async function openSourceInSidebar(client, sessionId, locator, project) {
     }
   }
   const address = workspaceFileAddress(sessionId, file)
+  // The preview's own navigation params scroll to the line. Do not run the
+  // workspace-files command here: when its navigator is not mounted yet it
+  // opens a Files tab and steals focus from the freshly opened preview.
   sidebar.openResource(address, { params: { line } })
-  // The file preview mounts a navigator beside itself. Run the Sidebar's own
-  // workspace-files command once that preview is the active tab, which reveals
-  // the navigator, expands the file's ancestors, and marks the row.
-  const shortcuts = client && typeof client.get === 'function' ? client.get('shortcuts') : null
-  if (!shortcuts || typeof shortcuts.invoke !== 'function') return
-  setTimeout(() => {
-    try {
-      const active = typeof sidebar.active === 'function' ? sidebar.active() : null
-      if (!active || active.contentId !== address) return
-      shortcuts.invoke('workspace.files', { region: 'page', modal: null, target: null })
-    } catch {
-      /* the preview itself remains open and usable */
-    }
-  }, 350)
 }
 
 /**

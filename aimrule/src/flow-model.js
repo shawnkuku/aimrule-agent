@@ -451,6 +451,29 @@ export function parseSourceRefLocation(text) {
   return { file, line, endLine: Number.isFinite(endLine) && endLine > line ? endLine : line }
 }
 
+/**
+ * Pick the path:line inside a sourceRef that belongs to the node's file. A
+ * multi-file reference can start with another file (for example a module that
+ * also cites a helper); using the first pair would jump to the wrong file.
+ */
+export function sourceRefLineForFile(text, file = '') {
+  const raw = String(text || '')
+  const wanted = String(file || '').trim() ? baseName(String(file || '').trim()) : ''
+  const pattern = /([A-Za-z0-9_@.\-\/\\]+\.(?:js|mjs|cjs|jsx|ts|tsx|mts|cts|py|go|java|kt|kts|cs|rb|php|rs|swift|scala|lua|sh|bash|zsh|sql)):([0-9]+)(?:\s*[-–~]\s*([0-9]+))?/g
+  let first = null
+  let match
+  while ((match = pattern.exec(raw)) !== null) {
+    const refFile = match[1].replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
+    const line = Number(match[2])
+    const endLine = Number(match[3])
+    if (!refFile || !Number.isFinite(line) || line <= 0) continue
+    const parsed = { file: refFile, line, endLine: Number.isFinite(endLine) && endLine > line ? endLine : line }
+    if (first === null) first = parsed
+    if (!wanted || baseName(refFile) === wanted || refFile === String(file || '').replace(/\\/g, '/')) return parsed
+  }
+  return wanted ? null : first
+}
+
 /** Fill missing node file/line fields from a `path:line` source quote. */
 export function applySourceLocations(doc) {
   if (!doc || !Array.isArray(doc.nodes)) return doc
@@ -472,12 +495,14 @@ export function sourceLocationOf(node) {
   let file = String(data.file || '').trim()
   let line = Number(data.line) > 0 ? Math.floor(Number(data.line)) : 0
   let endLine = Number(data.endLine) > line ? Math.floor(Number(data.endLine)) : line
-  if (!file && data.sourceRef) {
-    const parsed = parseSourceRefLocation(data.sourceRef)
+  // A node can carry a file without a hydrated line. In that case the
+  // sourceRef still has the authoritative path:line pair.
+  if ((!file || line <= 0) && data.sourceRef) {
+    const parsed = sourceRefLineForFile(data.sourceRef, file)
     if (parsed) {
-      file = parsed.file
-      line = parsed.line
-      endLine = parsed.endLine
+      file = file || parsed.file
+      line = line > 0 ? line : parsed.line
+      endLine = endLine > line ? endLine : parsed.endLine
     }
   }
   if (!file) return null

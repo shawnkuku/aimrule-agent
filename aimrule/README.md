@@ -96,8 +96,8 @@ legacy Office import.
    canvas.
 5. **Trace** — a node that quotes source code shows `§ file:line`. Click it, or
    use the inspector's single **定位** action, to open the workspace file at that
-   line; the file preview then reveals the workspace navigator beside it with the
-   file's ancestors expanded. The stored line is treated as a hint: opening
+   line. The preview's folder toggle reveals the workspace navigator beside it,
+   with the file's ancestors expanded. The stored line is treated as a hint: opening
    re-anchors the node's `sourceRef` quote in the current file, so inserted or
    reformatted code still lands on the matching line; if the quote is gone, the
    stored line is kept. When no file is recorded yet, **定位** opens the
@@ -285,8 +285,8 @@ PDF / 旧版 Office 时需要。
 4. **调整**：拖节点、拉连线、双击模块进入；单击节点只选中，右键节点选 **属性**
    才打开右侧检查器编辑。页签较窄时，检查器会变成覆盖在画布右侧的抽屉。
 5. **溯源**：引用了源码的节点会显示 `§ 文件:行`。点它，或点检查器里唯一的
-   **定位**，会在记录的行号打开工作区文件，预览旁自动展开文件树并定位到该文件。
-   行号只是提示：打开时会用节点的 `sourceRef` 原文在当前文件中重新锚定，所以代码
+   **定位**，会在记录的行号打开工作区文件；预览旁的文件夹按钮可展开文件树并定位
+   到该文件。行号只是提示：打开时会用节点的 `sourceRef` 原文在当前文件中重新锚定，所以代码
    插入或格式化导致行号变化后仍会跳到匹配行；原文已不存在时才回退到保存的行号。
    还没有记录文件时，**定位** 会先打开工作区文件选择器，选中后直接跳到该文件。
 6. **验证并交付**：点 **测试** 跑用例，点 **导出** 拿 Mermaid、伪代码、YAML 和

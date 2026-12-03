@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { lineAt, locateNodeSources, normalizeSourcePath, resolveQuoteLine } from '../host/source-locate.js'
-import { TYPE_META, applySourceLocations, edgeHandlePoint, parseSourceRefLocation, sourceLocationOf } from '../src/flow-model.js'
+import { TYPE_META, applySourceLocations, edgeHandlePoint, parseSourceRefLocation, sourceLocationOf, sourceRefLineForFile } from '../src/flow-model.js'
 import { nodeShapeParts } from '../src/shapes.js'
 
 assert.equal(lineAt('a\nb\nc', 4), 3)
@@ -58,6 +58,17 @@ const hydrated = applySourceLocations({
 assert.deepEqual(hydrated.nodes[0].data, { sourceRef: 'HR.Web.Repository/StaffInfoUnit.cs:12-14', file: 'HR.Web.Repository/StaffInfoUnit.cs', line: 12, endLine: 14 })
 assert.equal(hydrated.nodes[1].data.file, 'src/a.ts')
 assert.deepEqual(sourceLocationOf({ data: { sourceRef: 'src/order.ts:7-9' } }), { file: 'src/order.ts', line: 7, endLine: 9 })
+assert.deepEqual(
+  sourceLocationOf({ data: { file: 'src/a.ts', line: 0, sourceRef: 'src/a.ts:19-22' } }),
+  { file: 'src/a.ts', line: 19, endLine: 22 },
+)
+console.log('PASS a stored file without a line still resolves its sourceRef line')
+assert.deepEqual(sourceRefLineForFile('A.cs:1-2 → B.cs:20-22', 'B.cs'), { file: 'B.cs', line: 20, endLine: 22 })
+assert.deepEqual(
+  sourceLocationOf({ data: { file: 'src/b.ts', line: 0, sourceRef: 'src/a.ts:5 → src/b.ts:20-22' } }),
+  { file: 'src/b.ts', line: 20, endLine: 22 },
+)
+console.log('PASS multi-file sourceRefs pick the pair matching the node file')
 
 console.log('PASS quoted source lines resolve to a file and 1-based line')
 console.log('PASS path:line source quotes hydrate existing nodes')

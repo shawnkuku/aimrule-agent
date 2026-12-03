@@ -571,6 +571,12 @@ const addressOk =
 console.log(`${addressOk ? 'PASS' : 'FAIL'} node location opens the session file address at its line`)
 if (!addressOk) failed += 1
 
+const openedBeforeFallback = openedResources.length
+await tabApi.openSourceInSidebar(sidebarClient, 'sess-1', { file: 'src/policy.ts', line: 0, quote: 'src/policy.ts:42-44' })
+const fallbackLine = openedResources[openedResources.length - 1]?.options?.params?.line === 42
+console.log(`${fallbackLine ? 'PASS' : 'FAIL'} a missing numeric line falls back to the sourceRef line`)
+if (!fallbackLine) failed += 1
+
 const locatePayloads = []
 const originalFetch = globalThis.fetch
 globalThis.fetch = async (url, options) => {
@@ -614,34 +620,6 @@ try {
 }
 console.log(`${strictLocateOk ? 'PASS' : 'FAIL'} locate reads optional services through ctx.get, not properties`)
 if (!strictLocateOk) failed += 1
-const invokedCommands = []
-const navigatorClient = {
-  get(service) {
-    if (service === 'sidebarRight') {
-      return {
-        openResource() {},
-        active() {
-          return { contentId: 'dsh-resource://file/session/sess-1/src/policy.ts' }
-        },
-      }
-    }
-    if (service === 'shortcuts') {
-      return {
-        invoke(id, context) {
-          invokedCommands.push({ id, context })
-        },
-      }
-    }
-    return undefined
-  },
-}
-tabApi.openSourceInSidebar(navigatorClient, 'sess-1', { file: 'src/policy.ts', line: 12 })
-await new Promise((resolve) => setTimeout(resolve, 420))
-const navigatorRevealed = invokedCommands.length === 1 && invokedCommands[0].id === 'workspace.files'
-console.log(`${navigatorRevealed ? 'PASS' : 'FAIL'} file preview reveals the workspace navigator beside the opened line`)
-if (!navigatorRevealed) failed += 1
-
-
 let composerMode = 'insert'
 const composerInput = {
   text: '',
