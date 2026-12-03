@@ -178,6 +178,11 @@ back off.
 | `aimrule_test` | Generate or run the canvas tests. |
 | `aimrule_export` | Write the four engineering artifacts. |
 
+One method is one module. Modules with the same `file:line` are merged, so every
+caller links to the same module instead of copying its subtree. In `merge` mode
+the extractor is also given the existing modules and reuses a matching one
+rather than importing a second copy.
+
 ### Storage and isolation
 
 - Each canvas is one Markdown file: `<workspace>/.aimrule/flows/<id>.md`, with a
@@ -311,6 +316,10 @@ PDF / 旧版 Office 时需要。
   「更多工具」菜单里选择。
 - 单击节点或连线只更新选中状态；检查器抽屉要通过节点/连线右键的 **属性** 打开。
 - 方向键微调（Shift = 10px）；⌘Z / ⇧⌘Z 撤销重做；Esc 关闭浮层或返回上一层模块。
+
+同一个方法只保留一个模块：相同 `file:line` 的 module 会合并，所有调用方连到同一个
+模块；`merge` 模式下还会把已有模块清单交给模型，并直接复用匹配的模块，不再重复
+导入它的内部节点。
 
 ### 节点类型
 

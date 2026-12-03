@@ -35,7 +35,7 @@ export const CODE_EXTRACT_SYSTEM = `${EXTRACT_SYSTEM}
 9. 输入是源代码，可能由多个文件和被调用的方法组成，以“### 文件：路径”和“### 方法：路径 :: 类.方法”分段。方法段是该方法的实现，属于它所在的文件/类；先建立文件、函数、方法的调用关系，再抽取业务规则。
 10. 每个包含业务逻辑的函数、方法或类职责都建成 module 节点：module 的 label 用函数名/方法名；函数内部节点的 parentId 指向该 module，module 内部必须有 start 与 end。不要把函数内部节点平铺到顶层。
 11. 顶层只保留入口 start、跨函数调用的编排节点、被多处复用的 module、end；顶层节点数尽量不超过 20 个。
-12. 模块可以嵌套模块：如果调用关系只属于某个调用方，把被调函数建成该调用方 module 的子 module（parentId 指向调用方），并在调用方内部用 action 表示“调用 xxx(...)”，不要再画跨层边；被多处复用的函数放在顶层，用同层 module → module 边表示调用。
+12. 模块可以嵌套模块：如果调用关系只属于某个调用方，把被调函数建成该调用方 module 的子 module（parentId 指向调用方），并在调用方内部用 action 表示“调用 xxx(...)”，不要再画跨层边；被多处复用的函数放在顶层，用同层 module → module 边表示调用；同一个方法无论被多少处调用都只建一个 module，多个调用方连到同一个 module，不能复制多份。若输入列出了可复用模块，优先复用对应的 module。
 13. 函数内部的嵌套 if/switch/try-catch/循环，只要形成独立子流程（至少 2 个业务节点，或包含另一组函数调用），就建成当前 module 的子 module；子 module 里还可以继续有 module，最多 5 层；简单的一层 if/else 留在当前 module 内。
 14. 嵌套函数、闭包、回调、类方法如果包含业务分支，建成父 module 下的子 module；只有一个计算或一个动作、且没有分支的辅助函数可以内联为 calc/action，并在 sourceRef 写函数名。
 15. sourceRef 逐字引用代码行（函数签名、if、return、switch、表定义）；跨文件调用写成“文件名:代码行”。

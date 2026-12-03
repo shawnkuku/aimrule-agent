@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { apply, findCycle, graphIssues, sourceCallTree } from '../index.js'
 import { normalizeState } from '../host/state.js'
-import { breakModuleCycles } from '../host/module-graph.js'
+import { breakModuleCycles, dedupeModules, reuseModules } from '../host/module-graph.js'
 import { CODE_EXTRACT_SYSTEM } from '../host/llm.js'
 
 let route
@@ -60,6 +60,39 @@ const moduleGraph = breakModuleCycles(moduleNodes, moduleEdges)
 assert.equal(moduleGraph.removed.length, 1)
 assert.equal(moduleGraph.edges.length, 2)
 console.log('PASS module call cycles remove a back edge')
+
+const duplicateModules = [
+  { id: 'm1', type: 'module', data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+  { id: 's1', type: 'start', parentId: 'm1', data: { label: 'S1' } },
+  { id: 'm2', type: 'module', data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+  { id: 's2', type: 'start', parentId: 'm2', data: { label: 'S2' } },
+  { id: 'x', type: 'action', data: { label: 'Caller' } },
+]
+const duplicateEdges = [
+  { id: 'e1', source: 'x', target: 'm1' },
+  { id: 'e2', source: 'x', target: 'm2' },
+]
+const deduped = dedupeModules(duplicateModules, duplicateEdges)
+assert.equal(deduped.merged.length, 1)
+assert.equal(deduped.nodes.filter((node) => node.type === 'module').length, 1)
+assert.equal(deduped.edges.length, 1)
+assert.ok(deduped.edges.every((edge) => edge.target === 'm1'))
+console.log('PASS duplicate method modules collapse to one shared module')
+
+const previousModules = [
+  { id: 'p1', type: 'module', data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+  { id: 'ps', type: 'start', parentId: 'p1', data: { label: 'S' } },
+]
+const incomingModules = [
+  { id: 'n1', type: 'module', data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+  { id: 'ns', type: 'start', parentId: 'n1', data: { label: 'S' } },
+  { id: 'nx', type: 'action', data: { label: 'Caller' } },
+]
+const reused = reuseModules(incomingModules, [{ id: 'ne', source: 'nx', target: 'n1' }], previousModules)
+assert.equal(reused.reused.length, 1)
+assert.deepEqual(reused.nodes.map((node) => node.id), ['nx'])
+assert.deepEqual(reused.edges.map((edge) => [edge.source, edge.target]), [['nx', 'p1']])
+console.log('PASS merge mode reuses an existing method module instead of importing a copy')
 assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('最多 5 层'))
 assert.ok(CODE_EXTRACT_SYSTEM.includes('A→B→A'))
@@ -294,6 +327,36 @@ const generatedState = (await call(undefined, `/aimrule/api/state${llmQuery}&flo
 assert.equal(generatedState.project.name, '循环流程')
 assert.equal(generatedState.nodes.length, 3)
 console.log('PASS LLM extraction accepts cycles and notes them')
+
+const mergeDoc = {
+  version: 1,
+  project: { name: '合并复用' },
+  nodes: [
+    { id: 'p1', type: 'module', data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+    { id: 'ps', type: 'start', parentId: 'p1', data: { label: 'S' } },
+  ],
+  edges: [],
+}
+const mergeSaved = await call({ state: mergeDoc, project: llmWorkspace, flow: 'merge-flow' }, `/aimrule/api/state${llmQuery}`)
+assert.equal(mergeSaved.status, 200)
+llmResponses.push(JSON.stringify({
+  project: { name: '合并复用' },
+  nodes: [
+    { id: 'n1', type: 'module', data: { label: 'Shared', file: 'src/A.cs', line: 12 } },
+    { id: 'ns', type: 'start', parentId: 'n1', data: { label: 'S' } },
+    { id: 'nx', type: 'action', data: { label: 'Caller' } },
+  ],
+  edges: [{ id: 'ne', source: 'nx', target: 'n1' }],
+}))
+const mergeGenerated = await call({ text: '调用 Shared 方法。', project: llmWorkspace, flow: 'merge-flow', mode: 'merge', kind: 'code' }, '/aimrule/api/generate')
+assert.equal(mergeGenerated.status, 200)
+assert.ok(mergeGenerated.data.notes.some((note) => note.includes('复用')))
+const mergedState = (await call(undefined, `/aimrule/api/state?project=${encodeURIComponent(llmWorkspace)}&flow=merge-flow`, 'GET')).data.state
+assert.equal(mergedState.nodes.filter((node) => node.type === 'module').length, 1)
+assert.ok(!mergedState.nodes.some((node) => node.id === 'n1' || node.id === 'ns'))
+const mergedCaller = mergedState.nodes.find((node) => node.data.label === 'Caller')
+assert.ok(mergedCaller && mergedState.edges.some((edge) => edge.source === mergedCaller.id && edge.target === 'p1'))
+console.log('PASS merge generation reuses the existing method module')
 
 llmResponses.push('not json', JSON.stringify({ cases: [{ id: 'retry', name: '重试用例', rule: 's', inputs: {}, expect: {} }], defaults: {} }))
 const retried = await call({ project: llmWorkspace, flow: llmFlow, doc: aiDoc }, '/aimrule/api/tests/generate')
