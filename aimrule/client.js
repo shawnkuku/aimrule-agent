@@ -228,9 +228,9 @@
     return result;
   }
   function edgeCurve(a, b, bend) {
-    const ax = a.x + NODE_W;
+    const ax = Number.isFinite(a.right) ? a.right : a.x + NODE_W;
     const ay = a.y + NODE_H / 2;
-    const bx = b.x;
+    const bx = Number.isFinite(b.left) ? b.left : b.x;
     const by = b.y + NODE_H / 2;
     const offsetX = Number(bend && bend.x) || 0;
     const offsetY = Number(bend && bend.y) || 0;
@@ -259,6 +259,9 @@
       bx,
       by
     };
+  }
+  function nodePortInset(type) {
+    return type === "parallelogram" || type === "trapezoid" || type === "trapezoidAlt" ? NODE_W * 0.1 : 0;
   }
   function edgePath(a, b, bend) {
     const curve = edgeCurve(a, b, bend);
@@ -772,6 +775,12 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-node[data-connect-target=true] .aimrule-handle[data-side=in]{opacity:1;border-color:var(--aim-accent);background:var(--aim-accent)}
 .aimrule-handle[data-side=in]{left:-6px}
 .aimrule-handle[data-side=out]{right:-6px}
+.aimrule-node[data-shape=parallelogram] .aimrule-handle[data-side=in],
+.aimrule-node[data-shape=trapezoid] .aimrule-handle[data-side=in],
+.aimrule-node[data-shape=trapezoidAlt] .aimrule-handle[data-side=in]{left:calc(10% - 5px)}
+.aimrule-node[data-shape=parallelogram] .aimrule-handle[data-side=out],
+.aimrule-node[data-shape=trapezoid] .aimrule-handle[data-side=out],
+.aimrule-node[data-shape=trapezoidAlt] .aimrule-handle[data-side=out]{right:calc(10% - 5px)}
 .aimrule-handle:hover{border-color:var(--aim-accent);background:var(--aim-accent)}
 .aimrule-marquee{position:absolute;border:1px solid var(--aim-accent);background:color-mix(in srgb, var(--aim-accent) 12%, transparent);pointer-events:none;border-radius:2px}
 .aimrule-canvas-bar{position:absolute;left:14px;top:14px;z-index:6;display:flex;align-items:center;gap:2px;padding:4px;border:.5px solid var(--aim-line);border-radius:12px;background:color-mix(in srgb, var(--aim-layer) 96%, transparent);box-shadow:0 8px 24px rgba(0,0,0,.12);opacity:.9;transition:opacity .16s}
@@ -1970,88 +1979,88 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     const height = Number(h2) || 88;
     switch (shape) {
       case "stadium":
-        return [main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: (height - 2) / 2 })];
+        return [main("rect", { x: 0, y: 0, width, height, rx: height / 2 })];
       case "subroutine":
         return [
-          main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: 8 }),
-          inner("rect", { x: 8, y: 8, width: width - 16, height: height - 16, rx: 5 })
+          main("rect", { x: 0, y: 0, width, height, rx: 8 }),
+          inner("rect", { x: 7, y: 7, width: width - 14, height: height - 14, rx: 5 })
         ];
       case "cylinder": {
         const ry = Math.min(14, height * 0.16);
         return [
           main("path", {
-            d: `M1,${ry} A${width / 2},${ry} 0 0 0 ${width - 1},${ry} L${width - 1},${height - ry} A${width / 2},${ry} 0 0 1 1,${height - ry} Z`
+            d: `M0,${ry} A${width / 2},${ry} 0 0 0 ${width},${ry} L${width},${height - ry} A${width / 2},${ry} 0 0 1 0,${height - ry} Z`
           }),
-          main("ellipse", { cx: width / 2, cy: ry, rx: (width - 2) / 2, ry })
+          main("ellipse", { cx: width / 2, cy: ry, rx: width / 2, ry })
         ];
       }
       case "circle":
-        return [main("ellipse", { cx: width / 2, cy: height / 2, rx: (width - 2) / 2, ry: (height - 2) / 2 })];
+        return [main("ellipse", { cx: width / 2, cy: height / 2, rx: width / 2, ry: height / 2 })];
       case "doubleCircle":
         return [
-          main("ellipse", { cx: width / 2, cy: height / 2, rx: (width - 2) / 2, ry: (height - 2) / 2 }),
+          main("ellipse", { cx: width / 2, cy: height / 2, rx: width / 2, ry: height / 2 }),
           inner("ellipse", { cx: width / 2, cy: height / 2, rx: width * 0.36, ry: height * 0.36 })
         ];
       case "diamond":
-        return [main("polygon", { points: `${width / 2},1 ${width - 1},${height / 2} ${width / 2},${height - 1} 1,${height / 2}` })];
+        return [main("polygon", { points: `${width / 2},0 ${width},${height / 2} ${width / 2},${height} 0,${height / 2}` })];
       case "hexagon":
         return [
           main("polygon", {
-            points: `${width * 0.18},1 ${width * 0.82},1 ${width - 1},${height / 2} ${width * 0.82},${height - 1} ${width * 0.18},${height - 1} 1,${height / 2}`
+            points: `${width * 0.18},0 ${width * 0.82},0 ${width},${height / 2} ${width * 0.82},${height} ${width * 0.18},${height} 0,${height / 2}`
           })
         ];
       case "parallelogram":
         return [
           main("polygon", {
-            points: `${width * 0.2},1 ${width - 1},1 ${width * 0.8},${height - 1} 1,${height - 1}`
+            points: `${width * 0.2},0 ${width},0 ${width * 0.8},${height} 0,${height}`
           })
         ];
       case "parallelogramAlt":
         return [
           main("polygon", {
-            points: `1,1 ${width * 0.8},1 ${width - 1},${height - 1} ${width * 0.2},${height - 1}`
+            points: `0,0 ${width * 0.8},0 ${width},${height} ${width * 0.2},${height}`
           })
         ];
       case "trapezoid":
         return [
           main("polygon", {
-            points: `${width * 0.2},1 ${width * 0.8},1 ${width - 1},${height - 1} 1,${height - 1}`
+            points: `${width * 0.2},0 ${width * 0.8},0 ${width},${height} 0,${height}`
           })
         ];
       case "trapezoidAlt":
         return [
           main("polygon", {
-            points: `1,1 ${width - 1},1 ${width * 0.8},${height - 1} ${width * 0.2},${height - 1}`
+            points: `0,0 ${width},0 ${width * 0.8},${height} ${width * 0.2},${height}`
           })
         ];
       case "asymmetric":
         return [
           main("polygon", {
-            points: `1,${height / 2} ${width * 0.2},1 ${width - 1},1 ${width - 1},${height - 1} ${width * 0.2},${height - 1}`
+            points: `0,${height / 2} ${width * 0.2},0 ${width},0 ${width},${height} ${width * 0.2},${height}`
           })
         ];
       case "document":
         return [
           main("path", {
-            d: `M1,1 H${width - 1} V${height - 20} C${width * 0.82},${height - 6} ${width * 0.62},${height - 32} ${width * 0.5},${height - 16} C${width * 0.36},${height - 2} ${width * 0.18},${height - 30} 1,${height - 16} Z`
+            d: `M0,0 H${width} V${height - 20} C${width * 0.82},${height - 6} ${width * 0.62},${height - 32} ${width * 0.5},${height - 16} C${width * 0.36},${height - 2} ${width * 0.18},${height - 30} 0,${height - 16} Z`
           })
         ];
       case "delay":
         return [
           main("path", {
-            d: `M1,1 H${width - height / 2} A${(height - 2) / 2},${(height - 2) / 2} 0 0 1 ${width - height / 2},${height - 1} H1 Z`
+            d: `M0,0 H${width - height / 2} A${height / 2},${height / 2} 0 0 1 ${width - height / 2},${height} H0 Z`
           })
         ];
       case "note":
         return [
-          main("path", { d: `M1,1 H${width - 24} L${width - 1},24 V${height - 1} H1 Z` }),
-          inner("path", { d: `M${width - 24},1 V24 H${width - 1}` })
+          main("path", { d: `M0,0 H${width - 24} L${width},24 V${height} H0 Z` }),
+          inner("path", { d: `M${width - 24},0 V24 H${width}` })
         ];
       case "rectangle":
-        return [main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: 4 })];
+        return [main("rect", { x: 0, y: 0, width, height, rx: 4 })];
       case "rounded":
       default:
-        return [main("rect", { x: 1, y: 1, width: width - 2, height: height - 2, rx: 16 })];
+        return [main("rect", { x: 0, y: 0, width, height, rx: 16 })];
     }
   }
 
@@ -4700,7 +4709,9 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
     );
     const nodeRect = (id) => {
       const position = positions.get(id) || { x: 0, y: 0 };
-      return { x: position.x, y: position.y };
+      const node = nodeMap.get(id);
+      const inset = node ? nodePortInset(node.type) : 0;
+      return { x: position.x, y: position.y, left: position.x + inset, right: position.x + NODE_W - inset };
     };
     const inspectorMeta = single ? TYPE_META[single.type] || TYPE_META.action : null;
     const edgeSourceNode = selectedEdgeObj ? nodeMap.get(selectedEdgeObj.source) : null;

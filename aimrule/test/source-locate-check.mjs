@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { lineAt, locateNodeSources, normalizeSourcePath, resolveQuoteLine } from '../host/source-locate.js'
-import { TYPE_META, applySourceLocations, edgeHandlePoint, parseSourceRefLocation, sourceLocationOf, sourceRefLineForFile } from '../src/flow-model.js'
+import { TYPE_META, applySourceLocations, edgeHandlePoint, edgePath, nodePortInset, parseSourceRefLocation, sourceLocationOf, sourceRefLineForFile } from '../src/flow-model.js'
 import { nodeShapeParts } from '../src/shapes.js'
 
 assert.equal(lineAt('a\nb\nc', 4), 3)
@@ -69,6 +69,11 @@ assert.deepEqual(
   { file: 'src/b.ts', line: 20, endLine: 22 },
 )
 console.log('PASS multi-file sourceRefs pick the pair matching the node file')
+assert.equal(nodePortInset('parallelogram'), 24)
+assert.equal(nodePortInset('stadium'), 0)
+const insetPath = edgePath({ x: 0, y: 0, right: 216 }, { x: 400, y: 0, left: 424 }, null)
+assert.ok(insetPath.startsWith('M216,44'))
+console.log('PASS edge ports use shape-aware anchors')
 
 console.log('PASS quoted source lines resolve to a file and 1-based line')
 console.log('PASS path:line source quotes hydrate existing nodes')

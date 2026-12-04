@@ -1,7 +1,7 @@
 import { h, useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } from './react.js'
 import { buildExports } from '../shared/export.js'
 import { generateCases, runCase } from '../shared/evaluate.js'
-import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, edgeHandlePoint, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceRefLineForFile, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
+import { NODE_W, NODE_H, MIN_K, MAX_K, TYPE_META, nodePortInset, uid, posOf, scopeOf, scopeNodes, layoutState, hasMissingPositions, pathOf, edgePath, edgeHandlePoint, defaultData, demoDoc, formatBytes, buildWorkspaceTree, filterWorkspaceTree, countTreeFiles, flattenWorkspaceTree, workspaceTreeDirectoryPaths, workspaceTreeFileCounts, nodeContextText, baseName, sourceRefLineForFile, sourceLocationOf, applySourceLocations, workspaceFileAddress, CORE_TYPE_ORDER, OPTIONAL_TYPE_ORDER } from './flow-model.js'
 import { CSS } from './styles.js'
 import { AimRuleIcon, NodeCard, NodeShapeThumb, ProjectPicker } from './components.jsx'
 
@@ -2702,7 +2702,9 @@ export default function AimRulePage(props) {
 
   const nodeRect = (id) => {
     const position = positions.get(id) || { x: 0, y: 0 }
-    return { x: position.x, y: position.y }
+    const node = nodeMap.get(id)
+    const inset = node ? nodePortInset(node.type) : 0
+    return { x: position.x, y: position.y, left: position.x + inset, right: position.x + NODE_W - inset }
   }
 
   const inspectorMeta = single ? TYPE_META[single.type] || TYPE_META.action : null

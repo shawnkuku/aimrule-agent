@@ -293,6 +293,12 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-node[data-connect-target=true] .aimrule-handle[data-side=in]{opacity:1;border-color:var(--aim-accent);background:var(--aim-accent)}
 .aimrule-handle[data-side=in]{left:-6px}
 .aimrule-handle[data-side=out]{right:-6px}
+.aimrule-node[data-shape=parallelogram] .aimrule-handle[data-side=in],
+.aimrule-node[data-shape=trapezoid] .aimrule-handle[data-side=in],
+.aimrule-node[data-shape=trapezoidAlt] .aimrule-handle[data-side=in]{left:calc(10% - 5px)}
+.aimrule-node[data-shape=parallelogram] .aimrule-handle[data-side=out],
+.aimrule-node[data-shape=trapezoid] .aimrule-handle[data-side=out],
+.aimrule-node[data-shape=trapezoidAlt] .aimrule-handle[data-side=out]{right:calc(10% - 5px)}
 .aimrule-handle:hover{border-color:var(--aim-accent);background:var(--aim-accent)}
 .aimrule-marquee{position:absolute;border:1px solid var(--aim-accent);background:color-mix(in srgb, var(--aim-accent) 12%, transparent);pointer-events:none;border-radius:2px}
 .aimrule-canvas-bar{position:absolute;left:14px;top:14px;z-index:6;display:flex;align-items:center;gap:2px;padding:4px;border:.5px solid var(--aim-line);border-radius:12px;background:color-mix(in srgb, var(--aim-layer) 96%, transparent);box-shadow:0 8px 24px rgba(0,0,0,.12);opacity:.9;transition:opacity .16s}

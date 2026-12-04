@@ -212,9 +212,9 @@ export function pathOf(doc, id) {
 
 /** Cubic control points for one edge, including its optional bend offset. */
 export function edgeCurve(a, b, bend) {
-  const ax = a.x + NODE_W
+  const ax = Number.isFinite(a.right) ? a.right : a.x + NODE_W
   const ay = a.y + NODE_H / 2
-  const bx = b.x
+  const bx = Number.isFinite(b.left) ? b.left : b.x
   const by = b.y + NODE_H / 2
   const offsetX = Number(bend && bend.x) || 0
   const offsetY = Number(bend && bend.y) || 0
@@ -243,6 +243,11 @@ export function edgeCurve(a, b, bend) {
     bx,
     by,
   }
+}
+
+/** Left/right inset for shapes whose mid-height edge is not at the box edge. */
+export function nodePortInset(type) {
+  return type === 'parallelogram' || type === 'trapezoid' || type === 'trapezoidAlt' ? NODE_W * 0.1 : 0
 }
 
 export function edgePath(a, b, bend) {
