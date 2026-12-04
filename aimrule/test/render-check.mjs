@@ -250,6 +250,11 @@ const distinctShapes = new Set(shapeNames).size
 console.log(`${allShaped && distinctShapes >= 4 ? 'PASS' : 'FAIL'} node types render distinct dsh-flow style shapes`)
 if (!(allShaped && distinctShapes >= 4)) failed += 1
 
+const portHandle = container.querySelector('.aimrule-handle[data-side="in"]')
+const portPosition = portHandle ? window.getComputedStyle(portHandle).position : ''
+console.log(`${portPosition === 'absolute' ? 'PASS' : 'FAIL'} connection handles keep absolute left/right port positioning`)
+if (portPosition !== 'absolute') failed += 1
+
 /* ----------------------------------------------------- project selection */
 
 const projectTrigger = container.querySelector('.aimrule-workspace-trigger')

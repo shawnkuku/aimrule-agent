@@ -714,7 +714,7 @@ body:not([data-ds-dark-theme]) .aimrule-root{--aim-muted:#6b7075}
 .aimrule-node-shape{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .aimrule-node-shape .shape-main{fill:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 8%, var(--aim-layer));stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 60%, var(--aim-line));stroke-width:1.25;vector-effect:non-scaling-stroke}
 .aimrule-node-shape .shape-inner{fill:none;stroke:color-mix(in srgb, var(--node-accent,var(--aim-accent)) 42%, var(--aim-line));stroke-width:.9;opacity:.7;vector-effect:non-scaling-stroke}
-.aimrule-node > *:not(.aimrule-node-shape){position:relative;z-index:1}
+.aimrule-node > :not(.aimrule-node-shape):not(.aimrule-handle){position:relative;z-index:1}
 .aimrule-node[data-type=start]{--node-accent:var(--aimrule-start)}
 .aimrule-node[data-type=judge]{--node-accent:var(--aimrule-judge)}
 .aimrule-node[data-type=calc]{--node-accent:var(--aimrule-calc)}
