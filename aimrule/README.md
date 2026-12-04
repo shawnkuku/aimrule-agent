@@ -173,13 +173,16 @@ back off.
 | Tool | Purpose |
 | --- | --- |
 | `aimrule_generate` | Policy text / chat log → nested rule graph. |
-| `aimrule_parse_code` | Source file + relative imports + called methods (default 4 levels, `depth` 1–8) → nested modules with recovered branches and calculations. |
+| `aimrule_parse_code` | Source file + relative imports + called methods (default 6 levels, `depth` 1–8) → nested modules with recovered branches and calculations. |
 | `aimrule_canvas` | Read the canvas, or replace it with a constructed graph. |
 | `aimrule_test` | Generate or run the canvas tests. |
 | `aimrule_export` | Write the four engineering artifacts. |
 
-One method is one module. Modules with the same `file:line` are merged, so every
-caller links to the same module instead of copying its subtree. In `merge` mode
+One method is one module. Code parsing builds a module for every collected
+method and nests callees under their caller from the call tree, so the canvas
+reaches the end of the call chain instead of stopping at two levels. Modules
+with the same `file:line` are merged, so every caller links to the same module
+instead of copying its subtree. In `merge` mode
 the extractor is also given the existing modules and reuses a matching one
 rather than importing a second copy. When a later algorithm in another flow
 mentions a method that already exists in the workspace, its complete module
@@ -319,8 +322,9 @@ PDF / 旧版 Office 时需要。
 - 单击节点或连线只更新选中状态；检查器抽屉要通过节点/连线右键的 **属性** 打开。
 - 方向键微调（Shift = 10px）；⌘Z / ⇧⌘Z 撤销重做；Esc 关闭浮层或返回上一层模块。
 
-同一个方法只保留一个模块：相同 `file:line` 的 module 会合并，所有调用方连到同一个
-模块；`merge` 模式下还会把已有模块清单交给模型，并直接复用匹配的模块，不再重复
+同一个方法只保留一个模块。代码解析会为调用树里的每个方法建 module，并按调用关系
+把被调方法嵌到调用方内部，能一直下钻到调用链末端，不再停在两层。相同 `file:line`
+的 module 会合并，所有调用方连到同一个模块；`merge` 模式下还会把已有模块清单交给模型，并直接复用匹配的模块，不再重复
 导入它的内部节点。后续在其他流程图生成算法时，如果方法已存在于工作区模块库，
 会从模块库导入一次完整模块（含内部节点和连线），调用方直接连到该模块。
 
@@ -357,7 +361,7 @@ PDF / 旧版 Office 时需要。
 | 工具 | 作用 |
 | --- | --- |
 | `aimrule_generate` | 条文/对话 → 嵌套规则图。 |
-| `aimrule_parse_code` | 源码、相对导入及被调用方法（默认 4 层，`depth` 可调 1–8）→ 嵌套模块与还原的分支、计算。 |
+| `aimrule_parse_code` | 源码、相对导入及被调用方法（默认 6 层，`depth` 可调 1–8）→ 嵌套模块与还原的分支、计算。 |
 | `aimrule_canvas` | 读取画布，或用构造好的图替换。 |
 | `aimrule_test` | 生成或运行画布测试。 |
 | `aimrule_export` | 写四类工程产物。 |

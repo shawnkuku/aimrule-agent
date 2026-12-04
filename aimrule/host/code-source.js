@@ -130,7 +130,7 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
       const related = await collectMethodSections(entry, selected.text, root, {
         maxChars: Math.max(0, maxChars - total),
         maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 16,
-        maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 4,
+        maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 6,
         maxPerMethod: Number(options.maxPerMethod) > 0 ? Number(options.maxPerMethod) : 8000,
         focusClass: selected.className,
         entryLabel: `${relative(root, entry).replace(/\\/g, '/') || entry} :: ${selected.className || '?'}.${selected.name}`,
@@ -147,7 +147,33 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
         total += text.length
         if (text.length < section.text.length) truncated = true
       }
-      return { files, truncated, chars: total, focus: selected.name }
+      const entryPath = relative(root, entry).replace(/\\/g, '/') || entry
+      const entryLine = lineAt(fullText, selected.start)
+      const methodTree = [
+        {
+          path: `${entryPath} :: ${selected.className || '?'}.${selected.name}`,
+          file: entryPath,
+          className: selected.className || '',
+          name: selected.name,
+          line: entryLine,
+          endLine: entryLine + (selected.text.match(/\n/g) || []).length,
+          caller: '',
+          depth: -1,
+          kind: 'entry',
+        },
+        ...related.sections.map((section) => ({
+          path: section.path,
+          file: section.file,
+          className: section.className,
+          name: section.name,
+          line: section.startLine,
+          endLine: section.endLine,
+          caller: section.caller,
+          depth: section.depth,
+          kind: 'method',
+        })),
+      ]
+      return { files, truncated, chars: total, focus: selected.name, methodTree }
     }
   }
   // Reserve room for called method bodies, which are the actual business logic
@@ -189,15 +215,27 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
   }
   if (queue.length > 0) truncated = true
 
+  let methodTree = []
   if (methodLanguage && files.length > 0) {
     const remaining = maxChars - total
     if (remaining > 400) {
       const related = await collectMethodSections(entry, files[0].text, root, {
         maxChars: remaining,
         maxMethods: Number(options.maxMethods) > 0 ? Number(options.maxMethods) : 20,
-        maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 4,
+        maxDepth: Number(options.maxDepth) > 0 ? Number(options.maxDepth) : 6,
       })
       if (related.truncated) truncated = true
+      methodTree = related.sections.map((section) => ({
+        path: section.path,
+        file: section.file,
+        className: section.className,
+        name: section.name,
+        line: section.startLine,
+        endLine: section.endLine,
+        caller: section.caller,
+        depth: section.depth,
+        kind: 'method',
+      }))
       for (const section of related.sections) {
         const room = maxChars - total
         if (room < 200) {
@@ -211,5 +249,5 @@ export async function collectCodeSources(entryPath, rootDir, options = {}) {
       }
     }
   }
-  return { files, truncated, chars: total }
+  return { files, truncated, chars: total, methodTree }
 }

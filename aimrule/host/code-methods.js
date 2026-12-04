@@ -349,11 +349,15 @@ export async function collectMethodSections(entryPath, entryText, rootDir, optio
     if (text.length < method.text.length) truncated = true
     const relativeFile = relative(root, method.file).replace(/\\/g, '/')
     const sectionPath = `${relativeFile} :: ${method.className || '?'}.${method.name}`
+    const startLine = lineAt(method.fullText, method.start)
     sections.push({
       kind: 'method',
       path: sectionPath,
       file: relativeFile,
-      startLine: lineAt(method.fullText, method.start),
+      className: method.className || '',
+      name: method.name,
+      startLine,
+      endLine: startLine + (text.match(/\n/g) || []).length,
       depth: call.depth,
       caller: call.caller || '',
       text,

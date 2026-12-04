@@ -15,7 +15,7 @@ import { Readable } from 'node:stream'
 import { apply, findCycle, graphIssues, sourceCallTree } from '../index.js'
 import { normalizeState } from '../host/state.js'
 import { breakModuleCycles, dedupeModules, importCatalogModules, reuseModules } from '../host/module-graph.js'
-import { groundModuleLabels, sourceParentIssues } from '../host/code-graph.js'
+import { ensureMethodModules, groundModuleLabels, sourceParentIssues } from '../host/code-graph.js'
 import { CODE_EXTRACT_SYSTEM } from '../host/llm.js'
 
 let route
@@ -146,6 +146,37 @@ const labelFiles = [
 assert.equal(groundModuleLabels(labelNodes, labelFiles), 1)
 assert.equal(labelNodes[0].data.label, 'GetStaffInfoUnit')
 console.log('PASS code modules use the exact method name as their label')
+
+const treeMethods = [
+  { path: 'src/A.cs :: A.Entry', file: 'src/A.cs', name: 'Entry', line: 10, endLine: 30, caller: '', depth: -1 },
+  { path: 'src/A.cs :: A.First', file: 'src/A.cs', name: 'First', line: 40, endLine: 50, caller: 'src/A.cs :: A.Entry', depth: 0 },
+  { path: 'src/A.cs :: A.Second', file: 'src/A.cs', name: 'Second', line: 60, endLine: 70, caller: 'src/A.cs :: A.First', depth: 1 },
+]
+const builtTree = ensureMethodModules(
+  [
+    { id: 'entry', type: 'action', parentId: null, pos: { x: 0, y: 0 }, data: { label: 'Entry', file: 'src/A.cs', line: 10, endLine: 30 } },
+    { id: 'first', type: 'module', parentId: null, pos: { x: 0, y: 100 }, data: { label: 'First', file: 'src/A.cs', line: 40, endLine: 50 } },
+    { id: 'second', type: 'module', parentId: null, pos: { x: 0, y: 200 }, data: { label: 'Second', file: 'src/A.cs', line: 60, endLine: 70 } },
+  ],
+  [{ id: 'e', source: 'entry', target: 'first' }],
+  treeMethods,
+)
+const builtById = new Map(builtTree.nodes.map((node) => [node.id, node]))
+const moduleDepth = (node) => {
+  let depth = 0
+  let cursor = node.parentId
+  while (cursor) {
+    depth += 1
+    cursor = builtById.get(cursor)?.parentId
+  }
+  return depth
+}
+const deepest = Math.max(...builtTree.nodes.filter((node) => node.type === 'module').map(moduleDepth))
+assert.ok(deepest >= 2)
+const builtScope = new Map(builtTree.nodes.map((node) => [node.id, node.parentId || null]))
+assert.ok(builtTree.edges.every((edge) => builtScope.get(edge.source) === builtScope.get(edge.target)))
+assert.ok(builtTree.nodes.some((node) => node.type === 'start' && node.parentId === 'second'))
+console.log('PASS method modules nest to the end of the call tree')
 
 
 assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))

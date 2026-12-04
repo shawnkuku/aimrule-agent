@@ -23,7 +23,7 @@ import { StoreManager } from './host/storage.js'
 import { collectCodeSources } from './host/code-source.js'
 import { locateNodeSources, resolveQuoteLine } from './host/source-locate.js'
 import { breakModuleCycles, dedupeModules, importCatalogModules, moduleIdentity, reuseModules } from './host/module-graph.js'
-import { groundModuleLabels, sourceParentIssues } from './host/code-graph.js'
+import { ensureMethodModules, groundModuleLabels, sourceParentIssues } from './host/code-graph.js'
 import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
 export const name = 'aimrule'
@@ -748,7 +748,7 @@ export function apply(ctx, config = {}) {
       const text = blocks.join('\n\n')
       return { ok: true, text, chars: text.length, files: report }
     },
-    async generate({ text, instruction, mode, project, flow, kind, codeFiles }) {
+    async generate({ text, instruction, mode, project, flow, kind, codeFiles, methodTree }) {
       const sourceText = String(text || '').slice(0, MAX_SOURCE_CHARS)
       if (sourceText.trim().length < 10) throw new Error('请提供至少 10 个字的规则文本')
       const system = kind === 'code' ? CODE_EXTRACT_SYSTEM : EXTRACT_SYSTEM
@@ -810,7 +810,7 @@ export function apply(ctx, config = {}) {
           edges: Array.isArray(parsed.edges) ? parsed.edges : [],
         }
         const issues = graphIssues(graph.nodes, graph.edges)
-        if (kind === 'code') issues.push(...sourceParentIssues(graph.nodes))
+        if (kind === 'code' && !(Array.isArray(methodTree) && methodTree.length > 0)) issues.push(...sourceParentIssues(graph.nodes))
         return { value: { ...parsed, ...graph }, issues }
       })
       let normalized = normalizeState({
@@ -818,6 +818,7 @@ export function apply(ctx, config = {}) {
         nodes: value.nodes,
         edges: value.edges,
       })
+      const notes = Array.isArray(value.notes) ? [...value.notes] : []
       // Code extraction quotes source lines; turn each quote into a file and
       // 1-based line the sidebar file preview can navigate to.
       if (kind === 'code' && Array.isArray(codeFiles) && codeFiles.length > 0) {
@@ -828,6 +829,13 @@ export function apply(ctx, config = {}) {
         }
         locateNodeSources(normalized.nodes, codeFiles)
         groundModuleLabels(normalized.nodes, codeFiles)
+        if (Array.isArray(methodTree) && methodTree.length > 0) {
+          const built = ensureMethodModules(normalized.nodes, normalized.edges, methodTree)
+          normalized = { ...normalized, nodes: built.nodes, edges: built.edges }
+          if (built.added > 0 || built.reparented > 0) {
+            notes.push(`按调用树补齐 ${built.added} 个方法模块，调整 ${built.reparented} 个节点的父级，解析到调用链末端。`)
+          }
+        }
       }
       let importedModules = 0
       if (kind === 'code' && otherModules.length > 0) {
@@ -856,7 +864,6 @@ export function apply(ctx, config = {}) {
       const moduleGraph = breakModuleCycles(deduped.nodes, deduped.edges)
       const finalEdges = moduleGraph.removed.length > 0 ? moduleGraph.edges : deduped.edges
       const cycle = findCycle(deduped.nodes, finalEdges)
-      const notes = Array.isArray(value.notes) ? [...value.notes] : []
       if (importedModules > 0) notes.push(`已从模块库复用 ${importedModules} 个方法模块及其内部节点。`)
       if (reusedCount > 0) notes.push(`已复用 ${reusedCount} 个当前流程已有方法模块，未重复导入其内部节点。`)
       if (deduped.merged.length > 0) {
@@ -1256,7 +1263,7 @@ export function apply(ctx, config = {}) {
     parameters: {
       path: { type: 'string', description: 'Source file path, relative to the session working directory.' },
       method: { type: 'string', description: 'Optional function/method name to focus on for class-based code; defaults to the first method with a branch.' },
-      depth: { type: 'integer', minimum: 1, maximum: 8, description: 'How many called-method levels to include (default 4). Higher values reach deeper nested modules but use more input tokens.' },
+      depth: { type: 'integer', minimum: 1, maximum: 8, description: 'How many called-method levels to include (default 6). Higher values reach deeper nested modules but use more input tokens.' },
       mode: { type: 'string', enum: ['replace', 'merge'], description: 'replace the canvas (default) or merge into it.' },
       flow: { type: 'string', description: 'Flowchart id inside the workspace; omit to use the most recently updated flowchart.' },
     },
@@ -1310,6 +1317,7 @@ export function apply(ctx, config = {}) {
         flow: args.flow,
         kind: 'code',
         codeFiles: collected.files.map((file) => ({ path: file.file || file.path, text: file.text, startLine: file.startLine || 1, labelPath: file.path })),
+        methodTree: collected.methodTree,
       })
       const notes = Array.isArray(result.notes) ? [...result.notes] : []
       const methodCount = collected.files.filter((file) => file.kind === 'method').length
