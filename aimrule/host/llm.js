@@ -33,9 +33,9 @@ export const CODE_EXTRACT_SYSTEM = `${EXTRACT_SYSTEM}
 
 源码输入补充规则（优先于上面的通用模块规则）：
 9. 输入是源代码，可能由多个文件和被调用的方法组成，以“### 文件：路径”和“### 方法：路径 :: 类.方法”分段。方法段是该方法的实现，属于它所在的文件/类；先建立文件、函数、方法的调用关系，再抽取业务规则。
-10. 每个包含业务逻辑的函数、方法或类职责都建成 module 节点：module 的 label 用函数名/方法名；函数内部节点的 parentId 指向该 module，module 内部必须有 start 与 end。不要把函数内部节点平铺到顶层。
+10. 每个包含业务逻辑的函数、方法或类职责都建成 module 节点：module 的 label 必须使用源码中的方法名（Class.Method 或方法名），不要写自造的业务标题；业务说明和注释含义放 notes。函数内部节点的 parentId 指向该 module，module 内部必须有 start 与 end。不要把函数内部节点平铺到顶层。
 11. 顶层只保留入口 start、跨函数调用的编排节点、被多处复用的 module、end；顶层节点数尽量不超过 20 个。
-12. 模块可以嵌套模块：如果调用关系只属于某个调用方，把被调函数建成该调用方 module 的子 module（parentId 指向调用方），并在调用方内部用 action 表示“调用 xxx(...)”，不要再画跨层边；被多处复用的函数放在顶层，用同层 module → module 边表示调用；同一个方法无论被多少处调用都只建一个 module，多个调用方连到同一个 module，不能复制多份。若输入列出了可复用模块，优先复用对应的 module。
+12. 模块可以嵌套模块：如果调用关系只属于某个调用方，把被调函数建成该调用方 module 的子 module（parentId 指向调用方），并在调用方内部用 action 表示“调用 xxx(...)”，不要再画跨层边；被多处复用的函数放在顶层，用同层 module → module 边表示调用；同一个方法无论被多少处调用都只建一个 module，多个调用方连到同一个 module，不能复制多份。若输入列出了可复用模块，优先复用对应的 module。父 module 与子节点的 sourceRef 必须属于同一个方法/文件范围；跨文件、跨方法的调用要建独立 module 并用同层 module→module 边连接，不能塞进调用方内部。模块的 start 必须指向方法签名行，end 必须指向 return 或方法结束行，不能把方法签名行标成 end。
 13. 函数内部的嵌套 if/switch/try-catch/循环，只要形成独立子流程（至少 2 个业务节点，或包含另一组函数调用），就建成当前 module 的子 module；子 module 里还可以继续有 module，最多 5 层；简单的一层 if/else 留在当前 module 内。
 14. 嵌套函数、闭包、回调、类方法如果包含业务分支，建成父 module 下的子 module；只有一个计算或一个动作、且没有分支的辅助函数可以内联为 calc/action，并在 sourceRef 写函数名。
 15. sourceRef 逐字引用代码行（函数签名、if、return、switch、表定义）；跨文件调用写成“文件名:代码行”。
@@ -45,7 +45,8 @@ export const CODE_EXTRACT_SYSTEM = `${EXTRACT_SYSTEM}
 19. JSON 字符串内不要出现原始双引号：代码里的双引号改成中文引号“”或单引号；所有字符串必须单行，不能包含换行。
 20. 每个节点都要填写 data.file：规则所在源码文件的相对路径（“### 方法：路径 :: 类.方法”取 :: 前的路径，与输入逐字一致）。data.line 不用填，由宿主按 sourceRef 定位。
 21. 注释掉的代码、文档注释、//、/* */、# 注释以及 #if false 块都不是业务规则；不要为它们建节点，也不要把被注释掉的调用当作调用关系。
-22. 仍然只输出严格合法的紧凑 JSON。`
+22. 节点 label 必须能从 sourceRef 对应的代码行直接复述（方法名、if 条件、调用、赋值或该行注释），不要写推测性的业务概括；module 的 label 用源码方法名。
+23. 仍然只输出严格合法的紧凑 JSON。`
 
 export const TEST_SYSTEM = `你是 AimRule 的测试用例生成器。给定业务规则图（节点、连线、判断条件、计算公式），生成可执行的测试用例。
 

@@ -23,6 +23,7 @@ import { StoreManager } from './host/storage.js'
 import { collectCodeSources } from './host/code-source.js'
 import { locateNodeSources, resolveQuoteLine } from './host/source-locate.js'
 import { breakModuleCycles, dedupeModules, importCatalogModules, moduleIdentity, reuseModules } from './host/module-graph.js'
+import { groundModuleLabels, sourceParentIssues } from './host/code-graph.js'
 import { CODE_EXTRACT_SYSTEM, EXTRACT_SYSTEM, MODIFY_SYSTEM, MODULE_DETECT_SYSTEM, TEST_SYSTEM, LlmUnavailable, generateWithRepair } from './host/llm.js'
 
 export const name = 'aimrule'
@@ -809,6 +810,7 @@ export function apply(ctx, config = {}) {
           edges: Array.isArray(parsed.edges) ? parsed.edges : [],
         }
         const issues = graphIssues(graph.nodes, graph.edges)
+        if (kind === 'code') issues.push(...sourceParentIssues(graph.nodes))
         return { value: { ...parsed, ...graph }, issues }
       })
       let normalized = normalizeState({
@@ -825,6 +827,7 @@ export function apply(ctx, config = {}) {
           node.data.endLine = 0
         }
         locateNodeSources(normalized.nodes, codeFiles)
+        groundModuleLabels(normalized.nodes, codeFiles)
       }
       let importedModules = 0
       if (kind === 'code' && otherModules.length > 0) {
@@ -1306,7 +1309,7 @@ export function apply(ctx, config = {}) {
         project: baseDir,
         flow: args.flow,
         kind: 'code',
-        codeFiles: collected.files.map((file) => ({ path: file.file || file.path, text: file.text, startLine: file.startLine || 1 })),
+        codeFiles: collected.files.map((file) => ({ path: file.file || file.path, text: file.text, startLine: file.startLine || 1, labelPath: file.path })),
       })
       const notes = Array.isArray(result.notes) ? [...result.notes] : []
       const methodCount = collected.files.filter((file) => file.kind === 'method').length

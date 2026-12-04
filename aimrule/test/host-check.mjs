@@ -15,6 +15,7 @@ import { Readable } from 'node:stream'
 import { apply, findCycle, graphIssues, sourceCallTree } from '../index.js'
 import { normalizeState } from '../host/state.js'
 import { breakModuleCycles, dedupeModules, importCatalogModules, reuseModules } from '../host/module-graph.js'
+import { groundModuleLabels, sourceParentIssues } from '../host/code-graph.js'
 import { CODE_EXTRACT_SYSTEM } from '../host/llm.js'
 
 let route
@@ -125,6 +126,26 @@ assert.ok(importedGraph.nodes.some((node) => node.id === 'nx'))
 assert.ok(importedGraph.edges.some((edge) => edge.source === 'nx' && edge.target === importedRoot.id))
 assert.ok(importedGraph.nodes.some((node) => node.type === 'start' && node.parentId === importedRoot.id))
 console.log('PASS a later algorithm imports a complete module from the workspace catalog')
+
+const parentNodes = [
+  { id: 't3', type: 'module', data: { label: 'Factory', file: 'src/Factory.cs', line: 123, endLine: 265 } },
+  { id: 'a1', type: 'start', parentId: 't3', data: { label: '开始', file: 'src/Builder.cs', line: 97 } },
+  { id: 'a5', type: 'calc', parentId: 't3', data: { label: 'Duty', file: 'src/Factory.cs', line: 132 } },
+]
+const parentIssues = sourceParentIssues(parentNodes)
+assert.equal(parentIssues.length, 1)
+assert.ok(parentIssues[0].includes('a1') && parentIssues[0].includes('t3'))
+console.log('PASS source validation flags nodes parented under the wrong method')
+
+const labelNodes = [
+  { id: 't3', type: 'module', data: { label: '① 加载人员单元 GetStaffInfoUnit', file: 'src/Factory.cs', line: 123, endLine: 265 } },
+]
+const labelFiles = [
+  { path: 'src/Factory.cs', text: '\npublic StaffInfoUnit GetStaffInfoUnit(string staffId)\n{\n}', startLine: 122, labelPath: 'src/Factory.cs :: StaffInfoFactory.GetStaffInfoUnit' },
+]
+assert.equal(groundModuleLabels(labelNodes, labelFiles), 1)
+assert.equal(labelNodes[0].data.label, 'GetStaffInfoUnit')
+console.log('PASS code modules use the exact method name as their label')
 
 
 assert.ok(CODE_EXTRACT_SYSTEM.includes('模块可以嵌套模块'))
