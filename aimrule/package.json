@@ -40,12 +40,9 @@
     "LICENSE",
     "NOTICE",
     "TRADEMARK.md",
-    "docs/ui-composer-entry.png",
-    "docs/ui-launcher.png",
-    "docs/ui-canvas.png",
-    "docs/ui-history.png",
-    "docs/ui-module-picker.png",
-    "docs/ui-tests.png"
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/preview.svg"
   ],
   "publishConfig": {
     "access": "public",

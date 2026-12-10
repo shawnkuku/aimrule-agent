@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "AimRule",
-    "description": "A human-in-the-loop workbench that turns policy text, chat logs, and source code into an editable nested rule canvas and exportable engineering context."
+    "description": "Turns policy text, chat logs, and source code into an editable nested business-rule canvas in the right Sidebar. Open the 业务规则流程图 card in the Sidebar guide, then describe changes in the main conversation; the canvas tab has no private chat. Uses the default Harness model: extraction and AI test suggestions send the selected material or source excerpts to it. Reads and writes .aimrule/flows in the current workspace and opens recorded source lines in the Sidebar file preview. No extra server or model key. Disabling removes the guide card and the aimrule_* tools; existing .aimrule files stay in the workspace.",
+    "detail": "docs/DETAIL.md"
   }
 }
