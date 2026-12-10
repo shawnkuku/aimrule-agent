@@ -1259,7 +1259,7 @@ export function apply(ctx, config = {}) {
   ctx.tools.register({
     name: 'aimrule_parse_code',
     description:
-      'Reverse-engineer business logic from an existing source file: reads the file, its relative imports, and called methods up to four call levels deep, focuses on an entry method (or the first method with a branch), and writes the recovered branches and calculations to the AimRule canvas as nested modules.',
+      'Reverse-engineer business logic from an existing source file: reads the file, its relative imports, and called methods up to the configured call depth (six by default), focuses on an entry method (or the first method with a branch), and writes the recovered branches and calculations to the AimRule canvas as nested modules.',
     parameters: {
       path: { type: 'string', description: 'Source file path, relative to the session working directory.' },
       method: { type: 'string', description: 'Optional function/method name to focus on for class-based code; defaults to the first method with a branch.' },
